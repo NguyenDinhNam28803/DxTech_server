@@ -33,4 +33,7 @@ public sealed class SnakeCaseEnumConverter<TEnum>() : ValueConverter<TEnum, stri
         => FromDb.TryGetValue(value, out TEnum result)
             ? result
             : throw new InvalidOperationException($"Giá trị '{value}' trong database không thuộc {typeof(TEnum).Name}");
+
+    /// <summary>Đọc giá trị từ tham số người dùng gửi (query string) — sai thì trả false thay vì ném lỗi.</summary>
+    public static bool TryFromProvider(string value, out TEnum result) => FromDb.TryGetValue(value, out result);
 }

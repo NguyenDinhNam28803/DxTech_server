@@ -40,6 +40,7 @@ public static class IdentityModule
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IPasswordHasher<User>>(), sp.GetRequiredService<SessionService>()));
 
         services.AddScoped<Contracts.IUserProfiles, UserProfiles>();
+        services.AddScoped<Contracts.IUserDirectory, Features.Directory.UserDirectory>();
 
         services.AddSingleton<RefreshTokenCleanup>();
         services.AddHostedService(sp => sp.GetRequiredService<RefreshTokenCleanup>());

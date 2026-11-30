@@ -21,6 +21,15 @@ public interface IKeyReservation
 
     /// <summary>Key rõ đã giao của các dòng đơn — chỉ gọi khi đã xác thực chủ đơn. Không ghi log giá trị.</summary>
     Task<IReadOnlyList<DeliveredKey>> GetDeliveredKeysAsync(IReadOnlyCollection<Guid> orderItemIds, CancellationToken ct);
+
+    /// <summary>Admin xem đơn: chỉ 4 ký tự cuối + trạng thái của mọi key gắn với dòng đơn — không giải mã.</summary>
+    Task<IReadOnlyList<KeyHint>> GetKeyHintsAsync(IReadOnlyCollection<Guid> orderItemIds, CancellationToken ct);
+
+    /// <summary>Hoàn tiền có thu hồi: key đã giao của các dòng đơn → <c>revoked</c> (giữ liên kết đơn để truy vết). Trả về số key.</summary>
+    Task<int> RevokeDeliveredAsync(IReadOnlyCollection<Guid> orderItemIds, string reason, CancellationToken ct);
 }
+
+/// <param name="Status">available | reserved | delivered | revoked.</param>
+public sealed record KeyHint(Guid OrderItemId, string Hint, string Status);
 
 public sealed record DeliveredKey(Guid OrderItemId, string Key, DateTimeOffset DeliveredAt);

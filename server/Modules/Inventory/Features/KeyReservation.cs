@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using server.Infrastructure.Persistence;
+using server.Infrastructure.Persistence.Conversions;
 using server.Modules.Inventory.Contracts;
 using server.Modules.Inventory.Crypto;
 using server.Modules.Inventory.Domain;
@@ -54,5 +55,28 @@ internal sealed class KeyReservation(AppDbContext db, LicenseKeyProtector protec
 
         return rows.Select(r => new DeliveredKey(r.OrderItemId!.Value, protector.Decrypt(r.VariantId, r.KeyVersion, r.KeyEncrypted), r.DeliveredAt!.Value))
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<KeyHint>> GetKeyHintsAsync(IReadOnlyCollection<Guid> orderItemIds, CancellationToken ct)
+    {
+        Guid[] ids = orderItemIds.ToArray();
+        var rows = await db.Set<LicenseKey>().AsNoTracking()
+            .Where(k => k.OrderItemId != null && ids.Contains(k.OrderItemId.Value))
+            .OrderBy(k => k.ReservedAt).ThenBy(k => k.Id)
+            .Select(k => new { k.OrderItemId, k.KeyHint, k.Status })
+            .ToListAsync(ct);
+        return rows.Select(r => new KeyHint(r.OrderItemId!.Value, r.KeyHint, SnakeCaseEnumConverter<LicenseKeyStatus>.ToProvider(r.Status))).ToList();
+    }
+
+    public Task<int> RevokeDeliveredAsync(IReadOnlyCollection<Guid> orderItemIds, string reason, CancellationToken ct)
+    {
+        Guid[] ids = orderItemIds.ToArray();
+        return ids.Length == 0
+            ? Task.FromResult(0)
+            : db.Database.ExecuteSqlAsync($"""
+                UPDATE inventory.license_keys
+                   SET status = 'revoked', revoked_reason = {reason}
+                 WHERE order_item_id = ANY({ids}) AND status = 'delivered'
+                """, ct);
     }
 }
