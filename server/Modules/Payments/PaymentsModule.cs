@@ -30,6 +30,9 @@ public static class PaymentsModule
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<WebhookProcessor>(), sp.GetRequiredService<IOptions<SepayOptions>>(),
             sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SepayWebhookHandler>>()));
 
+        services.AddScoped<Contracts.IPaymentLedger, Features.Admin.PaymentLedger>();
+        services.AddScoped(sp => new Features.Admin.ResolvePaymentHandler(
+            sp.GetRequiredService<Infrastructure.Persistence.AppDbContext>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<WebhookMaintenance>();
         services.AddHostedService(sp => sp.GetRequiredService<WebhookMaintenance>());
         return services;

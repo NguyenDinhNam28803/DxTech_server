@@ -13,6 +13,7 @@ namespace server.Modules.Sales;
 /// <summary>
 /// Module Sales: giỏ hàng, đơn hàng, lịch sử trạng thái — schema PostgreSQL <c>sales</c> (ADR-013,
 /// <c>docs/database/phase3-schema.md</c>). PR-9: bảng. PR-10: báo giá giỏ hàng. PR-11: đặt/xem/huỷ đơn, job hết hạn.
+/// Phase 4: tổng quan doanh thu, quản lý đơn (huỷ, hoàn tiền, giao tay), danh sách khách hàng cho admin.
 /// Module khác chỉ được dùng qua Contracts (Catalog, Inventory, Payments, Identity).
 /// </summary>
 public static class SalesModule
@@ -38,6 +39,14 @@ public static class SalesModule
         services.AddScoped(sp => new ListMyOrdersHandler(sp.GetRequiredService<AppDbContext>()));
         services.AddScoped<Contracts.IOrderPayments>(sp => new OrderPayments(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<ILogger<OrderPayments>>()));
+
+        services.AddScoped(sp => new Features.Admin.SalesOverviewHandler(
+            sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>(), sp.GetRequiredService<IPaymentLedger>(),
+            sp.GetRequiredService<TimeProvider>()));
+        services.AddScoped(sp => new Features.Admin.AdminOrdersHandler(
+            sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<IPaymentLedger>(),
+            sp.GetRequiredService<TimeProvider>()));
+        services.AddScoped(sp => new Features.Admin.AdminCustomersHandler(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>()));
 
         services.AddSingleton<OrderExpiry>();
         services.AddHostedService(sp => sp.GetRequiredService<OrderExpiry>());

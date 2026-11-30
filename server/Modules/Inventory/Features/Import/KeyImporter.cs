@@ -10,7 +10,7 @@ namespace server.Modules.Inventory.Features.Import;
 internal sealed record ImportReport(string Sku, int Total, int Inserted, int Duplicates, IReadOnlyList<int> Invalid, bool DryRun, Guid? BatchId);
 
 /// <summary>
-/// Nhập key cho một gói (lệnh <c>--import-keys</c>, PR-11; màn hình admin ở Phase 4).
+/// Nhập key cho một gói (lệnh <c>--import-keys</c>, PR-11; màn hình admin — nguồn <c>admin</c>, có người nhập — Phase 4).
 /// Mỗi dòng một key; bỏ dòng trống và dòng bắt đầu bằng <c>#</c>. Trùng (trong file hoặc đã có trong kho, so bằng HMAC
 /// của key chuẩn hoá) ⇒ bỏ qua và đếm. Một transaction: lỗi giữa chừng ⇒ không ghi gì. Không bao giờ in/ghi log key.
 /// </summary>
@@ -20,7 +20,9 @@ internal sealed class KeyImporter(AppDbContext db, IVariantDirectory variants, L
     public const int MaxLength = 200;
     public const int MaxRows = 10_000;
 
-    public async Task<ImportReport> RunAsync(string sku, IEnumerable<string> lines, string fileName, string? note, bool dryRun, CancellationToken ct)
+    public async Task<ImportReport> RunAsync(
+        string sku, IEnumerable<string> lines, string fileName, string? note, bool dryRun, CancellationToken ct,
+        ImportSource source = ImportSource.Cli, Guid? importedBy = null)
     {
         VariantRef variant = await variants.FindBySkuAsync(sku, ct)
             ?? throw new InvalidOperationException($"Không có gói SKU '{sku}' (hoặc đã xoá).");
@@ -72,7 +74,7 @@ internal sealed class KeyImporter(AppDbContext db, IVariantDirectory variants, L
             .Select(Convert.ToHexString).ToHashSet();
 
         DateTimeOffset now = time.GetUtcNow();
-        var batch = new ImportBatch(variant.Id, ImportSource.Cli, fileName, now, note: note);
+        var batch = new ImportBatch(variant.Id, source, fileName, now, importedBy, note);
         db.Add(batch);
         int inserted = 0;
         foreach ((string key, byte[] hash) in candidates)

@@ -5,6 +5,8 @@ using server.Infrastructure.Persistence;
 using server.Infrastructure.Persistence.Conversions;
 using server.Modules.Identity.Contracts;
 using server.Modules.Payments.Domain;
+using server.Infrastructure.Http;
+using server.Modules.Payments.Features.Admin;
 using server.Modules.Payments.Features.Sepay;
 
 namespace server.Modules.Payments.Api;
@@ -52,12 +54,21 @@ public sealed record UnresolvedPayment(
     Guid Id, string Provider, string ProviderTxnId, string? BankReference, string TransferContent, long AmountVnd,
     string MatchStatus, Guid? OrderId, DateTimeOffset PaidAt, DateTimeOffset CreatedAt);
 
-/// <summary>Hàng chờ đối soát cho admin (chỉ đọc; xử lý khoản lệch ở Phase 4).</summary>
+/// <summary>Hàng chờ đối soát cho admin và đánh dấu đã xử lý (Phase 4).</summary>
 [ApiController]
 [Authorize(Policy = Policies.Admin)]
 [Route("api/admin/payments")]
-public sealed class AdminPaymentsController(AppDbContext db) : ControllerBase
+public sealed class AdminPaymentsController(AppDbContext db, ResolvePaymentHandler resolve) : ControllerBase
 {
+    /// <summary>Ghi nhận đã xử lý khoản lệch (ghi chú bắt buộc). 409 nếu đã có người xử lý trước.</summary>
+    [HttpPost("{id:guid}/resolve")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Resolve(Guid id, [FromBody] ResolvePaymentRequest request, CancellationToken ct)
+        => this.ToActionResult(await resolve.HandleAsync(CurrentUser.IdOf(User)!.Value, id, request, ct));
+
     /// <summary>Khoản tiền lệch chưa xử lý (thiếu/thừa tiền, không mã đơn, mã lạ, đơn không nhận tiền, đến muộn hết key), cũ nhất trước.</summary>
     [HttpGet("unresolved")]
     [ProducesResponseType(typeof(IReadOnlyList<UnresolvedPayment>), StatusCodes.Status200OK)]

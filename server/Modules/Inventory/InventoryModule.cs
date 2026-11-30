@@ -7,7 +7,7 @@ namespace server.Modules.Inventory;
 
 /// <summary>
 /// Module Inventory: kho license key (mã hoá AES-256-GCM — ADR-014) và lô nhập — schema PostgreSQL <c>inventory</c>.
-/// PR-9: bảng. PR-10: đếm tồn. PR-11: mã hoá, giữ/trả key, lệnh <c>--import-keys</c>.
+/// PR-9: bảng. PR-10: đếm tồn. PR-11: mã hoá, giữ/trả key, lệnh <c>--import-keys</c>. Phase 4: trang kho cho admin, nhập key từ web.
 /// </summary>
 public static class InventoryModule
 {
@@ -29,6 +29,10 @@ public static class InventoryModule
             sp.GetRequiredService<Catalog.Contracts.IVariantDirectory>(),
             sp.GetRequiredService<LicenseKeyProtector>(),
             sp.GetRequiredService<TimeProvider>()));
+        services.AddScoped(sp => new Features.Admin.AdminInventoryHandler(
+            sp.GetRequiredService<Infrastructure.Persistence.AppDbContext>(),
+            sp.GetRequiredService<Catalog.Contracts.IVariantDirectory>(),
+            sp.GetRequiredService<KeyImporter>()));
         return services;
     }
 

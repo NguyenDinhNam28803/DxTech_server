@@ -16,4 +16,16 @@ internal sealed class VariantDirectory(AppDbContext db) : IVariantDirectory
             .SingleOrDefaultAsync(ct);
         return v is null ? null : new VariantRef(v.Id, v.Sku, v.Name, SnakeCaseEnumConverter<DeliveryType>.ToProvider(v.DeliveryType), v.IsActive);
     }
+
+    public async Task<IReadOnlyList<VariantListing>> ListAsync(CancellationToken ct)
+    {
+        // Bộ lọc xoá mềm toàn cục áp cho cả hai bảng ⇒ gói của sản phẩm đã xoá cũng bị loại.
+        var rows = await (from v in db.Set<ProductVariant>().AsNoTracking()
+                          join p in db.Set<Product>().AsNoTracking() on v.ProductId equals p.Id
+                          orderby p.Name, v.SortOrder, v.Name
+                          select new { v.Id, v.Sku, ProductName = p.Name, VariantName = v.Name, v.DeliveryType, Active = v.IsActive && p.IsActive })
+            .ToListAsync(ct);
+        return rows.Select(r => new VariantListing(
+            r.Id, r.Sku, r.ProductName, r.VariantName, SnakeCaseEnumConverter<DeliveryType>.ToProvider(r.DeliveryType), r.Active)).ToList();
+    }
 }
