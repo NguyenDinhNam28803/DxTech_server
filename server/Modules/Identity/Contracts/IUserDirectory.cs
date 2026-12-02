@@ -19,6 +19,13 @@ public interface IUserDirectory
     /// <summary>Họ tên theo id, một truy vấn cho cả lô (nhật ký admin hiển thị "ai đã làm"). Id không tồn tại thì không có trong kết quả.</summary>
     Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
+    /// <summary>
+    /// Mọi tài khoản khớp bộ lọc của <see cref="ListAsync"/>, cùng thứ tự, đọc theo luồng (xuất CSV — PR-25).
+    /// Gọi <see cref="ListAsync"/> trước để kiểm tra <paramref name="role"/> và lấy tổng số; role sai ở đây ném
+    /// <see cref="ArgumentException"/>.
+    /// </summary>
+    IAsyncEnumerable<UserDirectoryEntry> StreamAsync(string? query, string? role, CancellationToken ct);
+
     /// <summary>Số tài khoản khách hàng tạo trong [from, to).</summary>
     Task<int> CountCustomersCreatedAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
 }
@@ -27,4 +34,4 @@ public interface IUserDirectory
 /// <param name="Status">active | locked | disabled.</param>
 public sealed record UserDirectoryEntry(
     Guid Id, string Email, string FullName, string Role, string Status, string? CompanyName,
-    DateTimeOffset CreatedAt, DateTimeOffset? LastLoginAt);
+    DateTimeOffset CreatedAt, DateTimeOffset? LastLoginAt, string? TaxCode = null);

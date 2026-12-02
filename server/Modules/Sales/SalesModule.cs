@@ -48,6 +48,9 @@ public static class SalesModule
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<IPaymentLedger>(),
             sp.GetRequiredService<TimeProvider>()));
         services.AddScoped(sp => new Features.Admin.AdminCustomersHandler(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>()));
+        services.AddScoped(sp => new Features.Admin.AdminExportHandler(
+            sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>(), sp.GetRequiredService<Audit.Contracts.IAdminAudit>(),
+            sp.GetRequiredService<IOptions<SalesOptions>>(), sp.GetRequiredService<TimeProvider>()));
 
         services.AddSingleton<OrderExpiry>();
         services.AddHostedService(sp => sp.GetRequiredService<OrderExpiry>());

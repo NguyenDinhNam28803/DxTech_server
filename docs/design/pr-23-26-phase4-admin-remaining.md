@@ -378,6 +378,28 @@ ISO 8601 theo giờ Việt Nam (`2026-12-01 14:05:00`).
   - Lần xuất thứ 11 trong giờ ⇒ 429.
 - Cố ý phá: bỏ bước thoát `=` ⇒ test chèn công thức đỏ.
 
+## C6. Ghi chú triển khai (02/12/2026, sau khi code PR-25)
+
+**Đã duyệt trong chat 02/12: phương án A cho hạn mức xuất.**
+
+| # | Thiết kế ban đầu | Thực tế | Lý do |
+|---|---|---|---|
+| 1 | `api/admin/sales/orders/export`, `…/sales/customers/export` | `api/admin/orders/export`, `api/admin/customers/export` | Đi cùng route thật của trang danh sách (`api/admin/orders`, `api/admin/customers`, PR-22). Đoạn literal `export` được ưu tiên hơn `{code}`, nên không đụng route chi tiết đơn |
+| 2 | Hạn mức "10 lần / admin / giờ" dùng rate limiter của PR-8 | **Phương án A**: đếm dòng `export.*` của admin trong nhật ký 1 giờ qua (`IAdminAudit.CountSinceAsync`), dưới khoá `pg_advisory_xact_lock(hashtext('sales.export'), hashtext(adminId))`. Vượt thì trả 429 `sales.export_rate_limited` (`ErrorType.TooManyRequests` mới) | Rate limiter chạy **trước** bước xác thực (`Program.cs`) nên chỉ chia được theo IP: mọi admin trong một văn phòng sẽ dùng chung 10 lần, và bộ đếm mất khi restart. Đếm trên nhật ký thì đúng theo từng người và bền. Khoá advisory làm 2 request song song của cùng admin xếp hàng, nên không cùng lọt ở lần thứ 10 |
+| 3 | Không nói về `from`/`to` của trang danh sách | Thêm `from`/`to` (ngày **tạo** đơn theo giờ VN, tính cả hai đầu) cho **cả** `GET orders` và file xuất, qua một hàm lọc dùng chung `AdminOrdersHandler.Filter`. `from > to` trả 400 `sales.bad_range` | "Xuất đúng những gì đang thấy" được bảo đảm bằng code. Danh sách khách dùng chung `UserDirectory.Filter` theo cùng cách |
+| 4 | Hoá đơn VAT: công ty, MST, địa chỉ, email | Lấy từ `Order.VatInfo` (ảnh chụp lúc đặt) | Đúng như thiết kế. File khách hàng thì lấy công ty/MST của **tài khoản** (thêm `TaxCode` vào `UserDirectoryEntry`) |
+| 5 | Thứ tự: kiểm tra rồi ghi file | Thứ tự cố định: khoá → hạn mức → đếm dòng → ghi nhật ký **và commit** → mới gửi byte đầu tiên | Khi đã gửi byte đầu tiên thì không còn đổi được mã HTTP thành lỗi. Ghi nhật ký trước khi dữ liệu rời server: file hỏng giữa chừng vẫn được tính là đã xuất (thà ghi thừa còn hơn mất dấu) |
+| 6 | "Ghi thẳng ra `Response.Body` bằng `StreamWriter`" | `CsvWriter` gom từng dòng vào bộ nhớ rồi `WriteAsync` | Kestrel cấm ghi đồng bộ, mà `StreamWriter.Write` sẽ tự flush **đồng bộ** khi bộ đệm đầy, làm file lớn hỏng giữa chừng. Có unit test dùng luồng ném lỗi khi bị ghi đồng bộ |
+| 7 | 51.000 dòng ⇒ 422 (test) | Giới hạn cấu hình được qua `Sales:MaxExportRows` (mặc định 50.000) và `Sales:ExportsPerAdminPerHour` (10). Test đặt giới hạn 2 dòng | Không phải tạo 51.000 đơn trong test |
+| 8 | S6: `Take(200)` + `total` | `Take(200)` đã có sẵn từ PR-22. Thêm header `X-Total-Count`, giữ kiểu trả về là mảng. Cỡ trang đọc từ `Payments:UnresolvedPageSize` (mặc định 200, kẹp 1–1000) | Web đang chạy không hỏng. Test đặt cỡ trang 3 thay vì tạo 201 khoản lệch trong DB dùng chung. Badge trên web chuyển sang số `unresolvedPayments` của `overview` trong PR-C6. **Lưu ý:** danh sách xếp cũ nhất trước, nên khi tồn đọng quá 200 khoản thì các khoản mới nhất không hiện. Đề xuất thêm tìm kiếm `q` (theo nội dung chuyển khoản hoặc số tiền) ở PR sau |
+
+**Mã lỗi PR-25:**
+- 400: `sales.bad_status`, `sales.bad_range`, `identity.bad_role`.
+- 422: `sales.export_too_large`.
+- 429: `sales.export_rate_limited`.
+
+Lỗi đầu vào và lỗi vượt giới hạn **không** ghi nhật ký và không tính vào hạn mức.
+
 ---
 
 # Phần D — PR-26: Mã giảm giá

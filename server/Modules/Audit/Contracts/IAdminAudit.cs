@@ -18,6 +18,13 @@ public interface IAdminAudit
     /// <exception cref="ArgumentException">Giá trị ngoài danh sách cho phép — lỗi lập trình, không phải lỗi người dùng.</exception>
     void Record(Guid? actorId, string action, string entityType, string entityId,
                 string? reason = null, object? before = null, object? after = null);
+
+    /// <summary>
+    /// Số dòng của <paramref name="actorId"/> thuộc <paramref name="actions"/> từ <paramref name="since"/> (PR-25: hạn mức
+    /// xuất CSV / admin / giờ). Đếm trên chính nhật ký ⇒ đúng theo từng admin, không mất khi API khởi động lại.
+    /// Dùng index <c>ix_admin_actions_actor</c>.
+    /// </summary>
+    Task<int> CountSinceAsync(Guid actorId, IReadOnlyCollection<string> actions, DateTimeOffset since, CancellationToken ct);
 }
 
 /// <summary>Loại thao tác — trùng CHECK <c>ck_admin_actions_action</c>. Thêm giá trị = 1 migration nhỏ.</summary>

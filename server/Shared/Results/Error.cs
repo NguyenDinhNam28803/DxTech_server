@@ -28,6 +28,11 @@ public enum ErrorType
     BusinessRule,
     /// <summary>423 — tài nguyên đang bị khoá tạm (tài khoản bị khoá sau nhiều lần đăng nhập sai — ADR-012).</summary>
     Locked,
+    /// <summary>
+    /// 429 — vượt hạn mức theo NGƯỜI DÙNG mà nghiệp vụ tự đếm (ví dụ số lần xuất CSV / admin / giờ, PR-25).
+    /// Hạn mức theo IP của rate limiter (PR-8) chạy trước xác thực nên không phân biệt được người dùng.
+    /// </summary>
+    TooManyRequests,
 }
 
 /// <summary>
@@ -55,4 +60,6 @@ public sealed record Error(
     public static Error BusinessRule(string code, string message) => new(code, message, ErrorType.BusinessRule);
 
     public static Error Locked(string code, string message) => new(code, message, ErrorType.Locked);
+
+    public static Error TooManyRequests(string code, string message) => new(code, message, ErrorType.TooManyRequests);
 }

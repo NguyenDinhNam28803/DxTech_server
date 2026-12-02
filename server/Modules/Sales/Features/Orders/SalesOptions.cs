@@ -10,4 +10,10 @@ internal sealed class SalesOptions
 
     /// <summary>Số đơn tạo tối đa trong 24 giờ của một tài khoản.</summary>
     public int MaxOrdersPerUserPerDay { get; set; } = 20;
+
+    /// <summary>Số dòng tối đa của một file xuất CSV (PR-25); vượt ⇒ 422, admin thu hẹp bộ lọc.</summary>
+    public int MaxExportRows { get; set; } = 50_000;
+
+    /// <summary>Số lần xuất CSV tối đa của một admin trong 1 giờ (đơn + khách cộng chung), đếm trên nhật ký admin.</summary>
+    public int ExportsPerAdminPerHour { get; set; } = 10;
 }
