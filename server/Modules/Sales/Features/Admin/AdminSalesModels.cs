@@ -70,6 +70,9 @@ public sealed record AdminFulfillRequest(string? Note);
 
 /// <param name="PaidOrders">Đơn đã trả tiền (paid/fulfilled).</param>
 /// <param name="SpentVnd">Tổng tiền các đơn đó.</param>
+/// <summary>Bộ lọc trang Đơn hàng (và file xuất). <paramref name="From"/>/<paramref name="To"/>: ngày tạo theo giờ Việt Nam, tính cả hai đầu.</summary>
+public sealed record AdminOrderFilter(string? Status = null, string? Q = null, DateOnly? From = null, DateOnly? To = null);
+
 public sealed record AdminCustomer(
     Guid Id, string Email, string FullName, string Role, string Status, string? CompanyName,
     DateTimeOffset CreatedAt, DateTimeOffset? LastLoginAt, int PaidOrders, long SpentVnd, DateTimeOffset? LastOrderAt);

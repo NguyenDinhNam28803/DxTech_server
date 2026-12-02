@@ -58,8 +58,16 @@ public sealed record UnresolvedPayment(
 [ApiController]
 [Authorize(Policy = Policies.Admin)]
 [Route("api/admin/payments")]
-public sealed class AdminPaymentsController(AppDbContext db, ResolvePaymentHandler resolve) : ControllerBase
+public sealed class AdminPaymentsController(AppDbContext db, ResolvePaymentHandler resolve, IConfiguration configuration) : ControllerBase
 {
+    /// <summary>
+    /// Số khoản lệch tối đa trả về một lần (cũ nhất trước — xử lý theo thứ tự đến). Cấu hình <c>Payments:UnresolvedPageSize</c>
+    /// (test đặt nhỏ để không phải tạo 200 khoản lệch trong DB dùng chung).
+    /// </summary>
+    public const int DefaultUnresolvedPageSize = 200;
+
+    private int UnresolvedPageSize => Math.Clamp(configuration.GetValue("Payments:UnresolvedPageSize", DefaultUnresolvedPageSize), 1, 1000);
+
     /// <summary>Ghi nhận đã xử lý khoản lệch (ghi chú bắt buộc). 409 nếu đã có người xử lý trước.</summary>
     [HttpPost("{id:guid}/resolve")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -69,15 +77,20 @@ public sealed class AdminPaymentsController(AppDbContext db, ResolvePaymentHandl
     public async Task<IActionResult> Resolve(Guid id, [FromBody] ResolvePaymentRequest request, CancellationToken ct)
         => this.ToActionResult(await resolve.HandleAsync(CurrentUser.IdOf(User)!.Value, id, request, ct));
 
-    /// <summary>Khoản tiền lệch chưa xử lý (thiếu/thừa tiền, không mã đơn, mã lạ, đơn không nhận tiền, đến muộn hết key), cũ nhất trước.</summary>
+    /// <summary>
+    /// Khoản tiền lệch chưa xử lý (thiếu/thừa tiền, không mã đơn, mã lạ, đơn không nhận tiền, đến muộn hết key), cũ nhất trước,
+    /// tối đa <see cref="DefaultUnresolvedPageSize"/> dòng; header <c>X-Total-Count</c> = tổng số chưa xử lý.
+    /// </summary>
     [HttpGet("unresolved")]
     [ProducesResponseType(typeof(IReadOnlyList<UnresolvedPayment>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Unresolved(CancellationToken ct)
     {
-        var rows = await db.Set<Payment>().AsNoTracking()
-            .Where(p => p.MatchStatus != PaymentMatchStatus.Matched && p.ResolvedAt == null)
-            .OrderBy(p => p.CreatedAt).Take(200)
-            .ToListAsync(ct);
+        // S6 (code review Phase 4): tối đa UnresolvedPageSize dòng; tổng thật ở header X-Total-Count. Giữ kiểu trả về là
+        // mảng để web đang chạy không hỏng. Ai biết số tài khoản cũng tạo được một dòng lệch (chuyển 1.000 ₫ nội dung lạ).
+        IQueryable<Payment> q = db.Set<Payment>().AsNoTracking()
+            .Where(p => p.MatchStatus != PaymentMatchStatus.Matched && p.ResolvedAt == null);
+        Response.Headers["X-Total-Count"] = (await q.CountAsync(ct)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var rows = await q.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id).Take(UnresolvedPageSize).ToListAsync(ct);
         return Ok(rows.Select(p => new UnresolvedPayment(
             p.Id, SnakeCaseEnumConverter<PaymentProvider>.ToProvider(p.Provider), p.ProviderTxnId, p.BankReference, p.TransferContent,
             p.AmountVnd, SnakeCaseEnumConverter<PaymentMatchStatus>.ToProvider(p.MatchStatus), p.OrderId, p.PaidAt, p.CreatedAt)).ToList());

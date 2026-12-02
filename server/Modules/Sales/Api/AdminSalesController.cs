@@ -12,7 +12,7 @@ namespace server.Modules.Sales.Api;
 [Authorize(Policy = Policies.Admin)]
 [Route("api/admin")]
 public sealed class AdminSalesController(
-    SalesOverviewHandler overview, AdminOrdersHandler orders, AdminCustomersHandler customers) : ControllerBase
+    SalesOverviewHandler overview, AdminOrdersHandler orders, AdminCustomersHandler customers, AdminExportHandler exports) : ControllerBase
 {
     /// <summary>Doanh thu, số đơn, khách mua, hoàn tiền của <c>days</c> ngày gần nhất (giờ Việt Nam) so với kỳ trước; chuỗi theo ngày; top sản phẩm.</summary>
     [HttpGet("sales/overview")]
@@ -20,13 +20,15 @@ public sealed class AdminSalesController(
     public async Task<IActionResult> Overview([FromQuery] int days = 30, CancellationToken ct = default)
         => Ok(await overview.HandleAsync(days, ct));
 
-    /// <summary>Đơn hàng mới nhất trước. <c>status</c> lọc trạng thái; <c>q</c> = mã đơn hoặc một phần email/tên khách.</summary>
+    /// <summary>Đơn hàng mới nhất trước. <c>status</c> lọc trạng thái; <c>q</c> = mã đơn hoặc một phần email/tên khách;
+    /// <c>from</c>/<c>to</c> (yyyy-MM-dd) = ngày tạo theo giờ Việt Nam, tính cả hai đầu.</summary>
     [HttpGet("orders")]
     [ProducesResponseType(typeof(PagedResult<AdminOrderSummary>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Orders(
-        [FromQuery] string? status, [FromQuery] string? q, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
-        => this.ToActionResult(await orders.ListAsync(status, q, new PageRequest(page, pageSize), ct));
+        [FromQuery] string? status, [FromQuery] string? q, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+        => this.ToActionResult(await orders.ListAsync(new AdminOrderFilter(status, q, from, to), new PageRequest(page, pageSize), ct));
 
     /// <summary>Chi tiết đơn: dòng (key chỉ hiện 4 ký tự cuối), lịch sử, khoản tiền, thao tác được phép.</summary>
     [HttpGet("orders/{code}")]
@@ -64,6 +66,30 @@ public sealed class AdminSalesController(
     public async Task<IActionResult> Customers(
         [FromQuery] string? q, [FromQuery] string? role, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
         => this.ToActionResult(await customers.HandleAsync(q, role, new PageRequest(page, pageSize), ct));
+
+    /// <summary>
+    /// Tải CSV đơn hàng (mỗi dòng = một dòng hàng), cùng bộ lọc với <c>GET orders</c>. Mỗi lần xuất ghi nhật ký admin.
+    /// 422 <c>sales.export_too_large</c> khi quá giới hạn dòng; 429 <c>sales.export_rate_limited</c> khi quá số lần/giờ.
+    /// </summary>
+    [HttpGet("orders/export")]
+    [Produces("text/csv")]
+    [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK, "text/csv")]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ExportOrders(
+        [FromQuery] string? status, [FromQuery] string? q, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct = default)
+        => this.ToCsvResult(await exports.OrdersAsync(AdminId, new AdminOrderFilter(status, q, from, to), ct));
+
+    /// <summary>Tải CSV tài khoản, cùng bộ lọc với <c>GET customers</c>. Cùng hạn mức với xuất đơn.</summary>
+    [HttpGet("customers/export")]
+    [Produces("text/csv")]
+    [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK, "text/csv")]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ExportCustomers([FromQuery] string? q, [FromQuery] string? role, CancellationToken ct = default)
+        => this.ToCsvResult(await exports.CustomersAsync(AdminId, q, role, ct));
 
     private Guid AdminId => CurrentUser.IdOf(User) ?? throw new InvalidOperationException("Thiếu claim sub sau [Authorize].");
 }

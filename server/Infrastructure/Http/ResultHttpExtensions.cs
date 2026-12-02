@@ -22,6 +22,7 @@ public static class ResultHttpExtensions
         ErrorType.Conflict => StatusCodes.Status409Conflict,
         ErrorType.BusinessRule => StatusCodes.Status422UnprocessableEntity,
         ErrorType.Locked => StatusCodes.Status423Locked,
+        ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "ErrorType chưa được ánh xạ sang HTTP."),
     };
 
