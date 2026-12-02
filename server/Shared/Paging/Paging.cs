@@ -2,7 +2,7 @@ namespace server.Shared.Paging;
 
 /// <summary>
 /// Tham số phân trang kiểu offset — dùng cho danh mục sản phẩm (cần số trang, dữ liệu nhỏ).
-/// Giá trị sai (trang &lt; 1, kích thước ngoài 1..MaxPageSize) được kẹp về giới hạn thay vì báo lỗi,
+/// Giá trị sai (trang ngoài 1..MaxPage, kích thước ngoài 1..MaxPageSize) được kẹp về giới hạn thay vì báo lỗi,
 /// để link cũ hoặc tham số do người dùng sửa tay vẫn trả được trang hợp lệ.
 /// </summary>
 public sealed record PageRequest
@@ -10,9 +10,15 @@ public sealed record PageRequest
     public const int DefaultPageSize = 20;
     public const int MaxPageSize = 100;
 
+    /// <summary>
+    /// Trần số trang: 100.000 × 100 = 10 triệu dòng, xa hơn mọi dữ liệu thật. Không chặn thì <c>page</c> rất lớn làm
+    /// <see cref="Skip"/> tràn <c>int</c> thành số âm ⇒ PostgreSQL từ chối OFFSET âm ⇒ 500 (code review Phase 4, S3).
+    /// </summary>
+    public const int MaxPage = 100_000;
+
     public PageRequest(int page = 1, int pageSize = DefaultPageSize)
     {
-        Page = Math.Max(1, page);
+        Page = Math.Clamp(page, 1, MaxPage);
         PageSize = Math.Clamp(pageSize, 1, MaxPageSize);
     }
 

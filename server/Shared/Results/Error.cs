@@ -14,9 +14,17 @@ public enum ErrorType
     Forbidden,
     /// <summary>404 — không tìm thấy (hoặc đã bị ẩn).</summary>
     NotFound,
-    /// <summary>409 — xung đột: trùng khoá, ghi đè đồng thời.</summary>
+    /// <summary>
+    /// 409 — xung đột với trạng thái HIỆN TẠI của tài nguyên, thường do người/luồng khác vừa đổi nó: trùng khoá,
+    /// ghi đè đồng thời (<c>xmin</c>), và <b>sai trạng thái</b> (huỷ đơn đã thanh toán, khoá tài khoản đã bị khoá).
+    /// Client nên tải lại tài nguyên rồi cho người dùng quyết định lại.
+    /// </summary>
     Conflict,
-    /// <summary>422 — vi phạm quy tắc nghiệp vụ: hết key, coupon hết hạn, chuyển trạng thái sai.</summary>
+    /// <summary>
+    /// 422 — vi phạm quy tắc nghiệp vụ KHÔNG phụ thuộc thời điểm: tải lại cũng không đổi kết quả (hết hạn mức đơn/ngày,
+    /// tài khoản đã ẩn danh hoá, coupon hết hạn, cửa hàng chưa mở thanh toán).
+    /// Quy ước này ghi lại thực tế từ PR-11 (code review Phase 4, N1); trước đó chú thích xếp "chuyển trạng thái sai" vào 422.
+    /// </summary>
     BusinessRule,
     /// <summary>423 — tài nguyên đang bị khoá tạm (tài khoản bị khoá sau nhiều lần đăng nhập sai — ADR-012).</summary>
     Locked,

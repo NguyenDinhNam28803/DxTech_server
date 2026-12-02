@@ -25,10 +25,10 @@ internal sealed class KeyImporter(AppDbContext db, IVariantDirectory variants, L
         ImportSource source = ImportSource.Cli, Guid? importedBy = null)
     {
         VariantRef variant = await variants.FindBySkuAsync(sku, ct)
-            ?? throw new InvalidOperationException($"Không có gói SKU '{sku}' (hoặc đã xoá).");
+            ?? throw new KeyImportRejectedException($"Không có gói SKU '{sku}' (hoặc đã xoá).");
         if (variant.DeliveryType != DeliveryTypes.LicenseKey)
         {
-            throw new InvalidOperationException($"Gói '{sku}' giao bằng '{variant.DeliveryType}', không dùng license key.");
+            throw new KeyImportRejectedException($"Gói '{sku}' giao bằng '{variant.DeliveryType}', không dùng license key.");
         }
 
         // Đọc + phân loại trong bộ nhớ (tối đa 10.000 dòng).
@@ -47,7 +47,7 @@ internal sealed class KeyImporter(AppDbContext db, IVariantDirectory variants, L
 
             if (++total > MaxRows)
             {
-                throw new InvalidOperationException($"Tối đa {MaxRows} key mỗi lần nhập — chia nhỏ file.");
+                throw new KeyImportRejectedException($"Tối đa {MaxRows} key mỗi lần nhập — chia nhỏ file.");
             }
 
             string normalized = LicenseKeyProtector.Normalize(line);
@@ -102,3 +102,10 @@ internal sealed class KeyImporter(AppDbContext db, IVariantDirectory variants, L
         return new ImportReport(sku, total, inserted, duplicates, invalid, false, batch.Id);
     }
 }
+
+/// <summary>
+/// Lô key bị từ chối vì lý do nghiệp vụ (SKU không có, gói không giao bằng key, quá số dòng). Thông báo chỉ chứa
+/// SKU/giới hạn — không bao giờ chứa key. Tách khỏi <see cref="InvalidOperationException"/> để handler web không nuốt
+/// nhầm lỗi hạ tầng của EF/Npgsql (code review Phase 4, S4): lỗi đó phải ra 500 và được ghi log.
+/// </summary>
+internal sealed class KeyImportRejectedException(string message) : Exception(message);

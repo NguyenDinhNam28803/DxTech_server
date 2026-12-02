@@ -225,12 +225,25 @@ if [ "${DB_ROLES_RUN_MIGRATIONS:-0}" = 1 ]; then
       "UPDATE content.leads SET full_name = 'Đã ẩn danh', email = NULL, anonymized_at = now() WHERE id = '00000000-0000-7000-8000-000000000014'"
     expect_ok "app dọn revision cũ ($1)" dxtechs_app "$new_app_pw" "DELETE FROM content.post_revisions WHERE title = 'không tồn tại'"
   }
+  # PR-23 (thiết kế mục A4): nhật ký thao tác admin chỉ thêm — API ghi được, không sửa/xoá được dấu vết.
+  expect_ok "app ghi nhật ký admin (Audit)" dxtechs_app "$new_app_pw" \
+    "INSERT INTO audit.admin_actions (id, actor_id, action, entity_type, entity_id, reason, before, after)
+       VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000001', 'user.lock', 'user',
+               '00000000-0000-7000-8000-000000000001', 'kiểm tra quyền', '{\"status\":\"active\"}', '{\"status\":\"locked\"}')"
+  audit_checks() {
+    expect_denied "app sửa nhật ký admin ($1)" dxtechs_app "$new_app_pw" "UPDATE audit.admin_actions SET reason = 'xoá dấu vết'"
+    expect_denied "app xoá nhật ký admin ($1)" dxtechs_app "$new_app_pw" "DELETE FROM audit.admin_actions"
+    expect_denied "app truncate nhật ký admin ($1)" dxtechs_app "$new_app_pw" "TRUNCATE audit.admin_actions"
+    expect_ok "app đọc nhật ký admin ($1)" dxtechs_app "$new_app_pw" "SELECT count(*) FROM audit.admin_actions"
+  }
+  audit_checks "sau migration"
   content_checks "sau migration"
   phase3_checks "sau migration"
   # db-roles chạy lại ở MỌI lần deploy và mục 5 cấp lại toàn bộ quyền ⇒ mục 5b phải thu hồi lại.
   DB_APP_PASSWORD="$new_app_pw" run_roles
   phase3_checks "sau khi chạy lại roles.sql"
   content_checks "sau khi chạy lại roles.sql"
+  audit_checks "sau khi chạy lại roles.sql"
   expect_denied "app xoá bảng identity" dxtechs_app "$new_app_pw" "DROP TABLE identity.refresh_tokens"
   expect_denied "app tạo bảng trong catalog" dxtechs_app "$new_app_pw" "CREATE TABLE catalog.hack (id int)"
   expect_denied "app xoá bảng catalog" dxtechs_app "$new_app_pw" "DROP TABLE catalog.product_variants"

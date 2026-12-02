@@ -11,6 +11,8 @@ public class PagingTests
     [InlineData(-5, 20, 1, 20, 0)]
     [InlineData(2, 0, 2, 1, 1)]         // kích thước < 1 → 1
     [InlineData(1, 1000, 1, 100, 0)]    // vượt tối đa → 100
+    [InlineData(30_000_000, 100, 100_000, 100, 9_999_900)]      // S3: trước đây Skip tràn int thành số âm
+    [InlineData(int.MaxValue, 100, 100_000, 100, 9_999_900)]
     public void Page_request_is_clamped(int page, int size, int expectedPage, int expectedSize, int expectedSkip)
     {
         var request = new PageRequest(page, size);

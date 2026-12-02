@@ -4,6 +4,7 @@ using server.Infrastructure.Persistence.Conversions;
 using server.Modules.Identity.Contracts;
 using server.Modules.Identity.Domain;
 using server.Shared.Paging;
+using server.Shared.Results;
 using server.Shared.Text;
 
 namespace server.Modules.Identity.Features.Directory;
@@ -14,11 +15,18 @@ namespace server.Modules.Identity.Features.Directory;
 /// </summary>
 internal sealed class UserDirectory(AppDbContext db) : IUserDirectory
 {
-    public async Task<PagedResult<UserDirectoryEntry>> ListAsync(string? query, string? role, PageRequest page, CancellationToken ct)
+    public async Task<Result<PagedResult<UserDirectoryEntry>>> ListAsync(string? query, string? role, PageRequest page, CancellationToken ct)
     {
         IQueryable<User> q = db.Set<User>().AsNoTracking();
-        if (UserRoles.TryParse(role, out UserRole r))
+        if (!string.IsNullOrWhiteSpace(role))
         {
+            if (!UserRoles.TryParse(role, out UserRole r))
+            {
+                string allowed = string.Join(" | ", Enum.GetValues<UserRole>().Select(UserRoles.Name));
+                return Error.Validation("identity.bad_role", $"Role không hợp lệ — dùng một trong: {allowed}.",
+                    new Dictionary<string, string[]> { ["role"] = [$"Dùng một trong: {allowed}."] });
+            }
+
             q = q.Where(u => u.Role == r);
         }
 
@@ -41,6 +49,23 @@ internal sealed class UserDirectory(AppDbContext db) : IUserDirectory
                 u.CompanyName, u.CreatedAt, u.LastLoginAt)).ToList(),
             page.Page, page.PageSize, total);
     }
+
+    public async Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
+
+        Guid[] list = ids.Distinct().ToArray();
+        return await db.Set<User>().AsNoTracking().Where(u => list.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
+    }
+
+    /// <summary>Cùng hình dạng với một dòng của <see cref="ListAsync"/> — handler khoá/mở trả về dòng vừa đổi.</summary>
+    internal static UserDirectoryEntry ToEntry(User u)
+        => new(u.Id, u.Email, u.FullName, UserRoles.Name(u.Role), SnakeCaseEnumConverter<UserStatus>.ToProvider(u.Status),
+            u.CompanyName, u.CreatedAt, u.LastLoginAt);
 
     public Task<int> CountCustomersCreatedAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
         => db.Set<User>().CountAsync(u => u.Role == UserRole.Customer && u.CreatedAt >= from && u.CreatedAt < to, ct);

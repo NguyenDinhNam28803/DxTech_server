@@ -180,6 +180,24 @@ BEGIN
 END
 $roles5c$;
 
+-- 5d. Audit (PR-23): nhật ký thao tác quản trị chỉ thêm — không sửa, không xoá dấu vết -------------------
+-- Giống hệt server/Modules/Audit/Persistence/AuditPrivileges.cs. Bỏ qua khi migration Audit_AdminActions chưa chạy.
+DO $roles5d$
+BEGIN
+  IF to_regclass('audit.admin_actions') IS NOT NULL THEN
+    EXECUTE $sql$
+        DO $audit$
+        BEGIN
+          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dxtechs_app') THEN
+            REVOKE UPDATE, DELETE, TRUNCATE ON audit.admin_actions FROM dxtechs_app;
+          END IF;
+        END
+        $audit$;
+    $sql$;
+  END IF;
+END
+$roles5d$;
+
 -- 6. Quyền tự động cho đối tượng dxtechs_owner tạo SAU NÀY (schema/bảng của migration mới) -------
 ALTER DEFAULT PRIVILEGES FOR ROLE dxtechs_owner GRANT USAGE ON SCHEMAS TO dxtechs_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE dxtechs_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO dxtechs_app;

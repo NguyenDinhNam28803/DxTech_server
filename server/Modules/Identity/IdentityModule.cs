@@ -30,6 +30,8 @@ public static class IdentityModule
         // Handler có constructor internal (nhận kiểu internal của module) ⇒ đăng ký tường minh.
         services.AddScoped(sp => new CreateAdminHandler(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IPasswordHasher<User>>()));
         services.AddScoped(sp => new SetRoleHandler(sp.GetRequiredService<AppDbContext>()));
+        services.AddScoped(sp => new AccountLockHandler(
+            sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<SessionService>(), sp.GetRequiredService<Audit.Contracts.IAdminAudit>()));
         services.AddScoped(sp => new RegisterHandler(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IPasswordHasher<User>>(), sp.GetRequiredService<SessionService>()));
         services.AddScoped(sp => new LoginHandler(
