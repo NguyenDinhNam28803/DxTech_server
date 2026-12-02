@@ -37,12 +37,13 @@ public static class SalesModule
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<IPaymentInstructions>(),
             sp.GetRequiredService<TimeProvider>()));
         services.AddScoped(sp => new ListMyOrdersHandler(sp.GetRequiredService<AppDbContext>()));
+        services.AddScoped<Contracts.IOrderActivity>(sp => new OrderActivity(sp.GetRequiredService<AppDbContext>()));
         services.AddScoped<Contracts.IOrderPayments>(sp => new OrderPayments(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<ILogger<OrderPayments>>()));
 
         services.AddScoped(sp => new Features.Admin.SalesOverviewHandler(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>(), sp.GetRequiredService<IPaymentLedger>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<Catalog.Contracts.IVariantDirectory>(), sp.GetRequiredService<TimeProvider>()));
         services.AddScoped(sp => new Features.Admin.AdminOrdersHandler(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<IPaymentLedger>(),
             sp.GetRequiredService<TimeProvider>()));
