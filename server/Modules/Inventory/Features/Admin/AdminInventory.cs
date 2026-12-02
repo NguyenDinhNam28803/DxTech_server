@@ -125,9 +125,10 @@ public sealed class AdminInventoryHandler
                 sku, request.Keys!.Split('\n'), "web", note, request.DryRun, ct, ImportSource.Admin, adminId);
             return new ImportKeysResult(r.Sku, r.Total, r.Inserted, r.Duplicates, r.Invalid.Count, r.Invalid.Take(50).ToList(), r.DryRun, r.BatchId);
         }
-        catch (InvalidOperationException ex)
+        catch (KeyImportRejectedException ex)
         {
-            // Thông báo của KeyImporter chỉ chứa SKU/giới hạn — không chứa key.
+            // Chỉ bắt ngoại lệ do KeyImporter tự ném (thông báo chỉ chứa SKU/giới hạn, không chứa key). Lỗi EF/Npgsql
+            // (InvalidOperationException, DbUpdateException) đi tiếp ⇒ 500 + log, không bị trình bày như lỗi nghiệp vụ.
             return Error.BusinessRule("inventory.import_rejected", ex.Message);
         }
     }

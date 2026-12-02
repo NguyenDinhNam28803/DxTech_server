@@ -27,6 +27,80 @@ namespace server.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("server.Modules.Audit.Domain.AdminAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("After")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("after");
+
+                    b.Property<string>("Before")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("before");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("entity_type");
+
+                    b.Property<IPAddress>("Ip")
+                        .HasColumnType("inet")
+                        .HasColumnName("ip");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_admin_actions");
+
+                    b.HasIndex("ActorId", "Id")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_admin_actions_actor");
+
+                    b.HasIndex("EntityType", "EntityId", "Id")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_admin_actions_entity");
+
+                    b.ToTable("admin_actions", "audit", t =>
+                        {
+                            t.HasCheckConstraint("ck_admin_actions_action", "action IN ('user.lock', 'user.unlock', 'product.create', 'product.update', 'product.activate', 'product.deactivate', 'product.delete', 'variant.create', 'variant.update', 'variant.price_change', 'variant.set_default', 'variant.activate', 'variant.deactivate', 'variant.delete', 'export.orders', 'export.customers', 'coupon.create', 'coupon.update', 'coupon.activate', 'coupon.deactivate', 'coupon.limit_raised_late')");
+
+                            t.HasCheckConstraint("ck_admin_actions_after", "after IS NULL OR jsonb_typeof(after) = 'object'");
+
+                            t.HasCheckConstraint("ck_admin_actions_before", "before IS NULL OR jsonb_typeof(before) = 'object'");
+
+                            t.HasCheckConstraint("ck_admin_actions_entity_id", "char_length(entity_id) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("ck_admin_actions_entity_type", "entity_type IN ('user', 'product', 'variant', 'export', 'coupon')");
+
+                            t.HasCheckConstraint("ck_admin_actions_reason", "reason IS NULL OR char_length(reason) BETWEEN 3 AND 500");
+                        });
+                });
+
             modelBuilder.Entity("server.Modules.Catalog.Domain.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1870,6 +1944,15 @@ namespace server.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_order_status_history_transition", "from_status IS DISTINCT FROM to_status");
                         });
+                });
+
+            modelBuilder.Entity("server.Modules.Audit.Domain.AdminAction", b =>
+                {
+                    b.HasOne("server.Modules.Identity.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_admin_actions_users_actor_id");
                 });
 
             modelBuilder.Entity("server.Modules.Catalog.Domain.Category", b =>

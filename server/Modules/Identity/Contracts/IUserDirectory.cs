@@ -1,4 +1,5 @@
 using server.Shared.Paging;
+using server.Shared.Results;
 
 namespace server.Modules.Identity.Contracts;
 
@@ -8,8 +9,15 @@ namespace server.Modules.Identity.Contracts;
 /// </summary>
 public interface IUserDirectory
 {
-    /// <summary>Mới đăng ký trước. <paramref name="query"/> khớp một phần email hoặc họ tên (không phân biệt hoa thường).</summary>
-    Task<PagedResult<UserDirectoryEntry>> ListAsync(string? query, string? role, PageRequest page, CancellationToken ct);
+    /// <summary>
+    /// Mới đăng ký trước. <paramref name="query"/> khớp một phần email hoặc họ tên (không phân biệt hoa thường).
+    /// <paramref name="role"/> rỗng = mọi role; khác rỗng mà không phải customer | editor | admin ⇒ 400 <c>identity.bad_role</c>
+    /// (trước đây bị bỏ qua lặng lẽ và trả mọi tài khoản — code review Phase 4, S5).
+    /// </summary>
+    Task<Result<PagedResult<UserDirectoryEntry>>> ListAsync(string? query, string? role, PageRequest page, CancellationToken ct);
+
+    /// <summary>Họ tên theo id, một truy vấn cho cả lô (nhật ký admin hiển thị "ai đã làm"). Id không tồn tại thì không có trong kết quả.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
     /// <summary>Số tài khoản khách hàng tạo trong [from, to).</summary>
     Task<int> CountCustomersCreatedAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct);

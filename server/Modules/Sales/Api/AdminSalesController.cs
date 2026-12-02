@@ -60,9 +60,10 @@ public sealed class AdminSalesController(
     /// <summary>Tài khoản (mới đăng ký trước) kèm số đơn đã trả, tổng chi tiêu. <c>role</c> = customer | editor | admin.</summary>
     [HttpGet("customers")]
     [ProducesResponseType(typeof(PagedResult<AdminCustomer>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Customers(
         [FromQuery] string? q, [FromQuery] string? role, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
-        => Ok(await customers.HandleAsync(q, role, new PageRequest(page, pageSize), ct));
+        => this.ToActionResult(await customers.HandleAsync(q, role, new PageRequest(page, pageSize), ct));
 
     private Guid AdminId => CurrentUser.IdOf(User) ?? throw new InvalidOperationException("Thiếu claim sub sau [Authorize].");
 }

@@ -3,6 +3,7 @@ using server.Infrastructure.Persistence;
 using server.Modules.Identity.Contracts;
 using server.Modules.Sales.Domain;
 using server.Shared.Paging;
+using server.Shared.Results;
 
 namespace server.Modules.Sales.Features.Admin;
 
@@ -21,9 +22,15 @@ public sealed class AdminCustomersHandler
         _users = users;
     }
 
-    public async Task<PagedResult<AdminCustomer>> HandleAsync(string? query, string? role, PageRequest page, CancellationToken ct)
+    public async Task<Result<PagedResult<AdminCustomer>>> HandleAsync(string? query, string? role, PageRequest page, CancellationToken ct)
     {
-        PagedResult<UserDirectoryEntry> users = await _users.ListAsync(query, role, page, ct);
+        Result<PagedResult<UserDirectoryEntry>> listed = await _users.ListAsync(query, role, page, ct);
+        if (listed.IsFailure)
+        {
+            return listed.Error;
+        }
+
+        PagedResult<UserDirectoryEntry> users = listed.Value;
         Guid[] ids = users.Items.Select(u => u.Id).ToArray();
         var stats = await _db.Set<Order>().AsNoTracking()
             .Where(o => ids.Contains(o.UserId))

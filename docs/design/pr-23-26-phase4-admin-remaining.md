@@ -1,6 +1,6 @@
 # Thiết kế triển khai PR-23 → PR-26 (Phase 4 — phần quản trị còn lại)
 
-- **Trạng thái:** Đề xuất (01/12/2026) — chờ Backend Lead duyệt. PR-26 còn **5 câu hỏi kinh doanh/pháp lý** (mục D9).
+- **Trạng thái:** Đã duyệt (02/12/2026). PR-23 đã code (xem A9). PR-26 còn **5 câu hỏi kinh doanh/pháp lý** (mục D9).
 - **Dựa trên:** ADR-001/002/003 (module, một DbContext, handler), ADR-006 (id, tiền, thời gian), ADR-007 (xoá mềm, `xmin`),
   ADR-009 (role DB), ADR-012 (xác thực, khoá tài khoản), ADR-013 (thanh toán), `pr-09-10-…md` (schema Phase 3, mục A5 quyền DB),
   `pr-22-phase4-admin-sales.md` (API quản trị bán hàng).
@@ -172,6 +172,23 @@ sửa gói (lịch sử giá) dùng endpoint này với bộ lọc `entityType/e
 | Integration | Mỗi thao tác có đúng 1 dòng `admin_actions`; thao tác lỗi (409/422) có 0 dòng |
 | Integration | `dxtechs_app` không `UPDATE`/`DELETE` được `audit.admin_actions` |
 | Cố ý phá | Bỏ `RevokeAllAsync` · bỏ advisory lock · bỏ kiểm tra ở `CreateOrder` · ghi nhật ký ngoài transaction ⇒ test phải đỏ |
+
+## A9. Ghi chú triển khai (02/12/2026, sau khi code PR-23)
+
+Những điểm làm khác hoặc chi tiết hơn bản thiết kế, kèm lý do:
+
+| Thiết kế ghi | Đã làm | Lý do |
+|---|---|---|
+| `CreateOrder` thêm kiểm tra `IsActive`, trả 403 `auth.account_disabled` | **Không sửa** `CreateOrder`: đã có sẵn kiểm tra từ PR-11, trả 403 `sales.account_inactive`. Thêm test chứng minh | Giữ mã lỗi web đang xử lý; tránh sửa luồng khách không cần thiết |
+| Khoá/mở trả `AdminCustomer` | Trả `UserDirectoryEntry` (contract của Identity) | `AdminCustomer` thuộc Sales — Identity không được tham chiếu (ADR-001). Web tải lại danh sách sau thao tác |
+| Mở khoá tài khoản đang `active` ⇒ 422 | **409** `identity.not_locked`; khoá tài khoản đã khoá ⇒ **409** `identity.already_locked` | Theo quy ước 409/422 vừa chốt ở ADR-004 (N1): "sai trạng thái do vừa bị đổi" ⇒ 409. `disabled` vẫn 422 (không phụ thuộc thời điểm) |
+| Advisory lock + kiểm tra admin cuối | Thêm **kiểm tra lại người thao tác** sau khi giữ khoá (403 `identity.actor_inactive`) | Policy Admin kiểm tra *trước* khi chờ khoá. Admin B vừa bị khoá trong lúc request của B xếp hàng vẫn có thể khoá admin C nếu không kiểm tra lại. Với kiểm tra này, nhánh "admin cuối" không còn đạt tới được qua HTTP — giữ làm lớp phòng thủ |
+| `GET api/admin/audit` trả cả IP | Không trả IP | IP là dữ liệu cá nhân; chỉ cần khi điều tra trực tiếp trên DB |
+| — | CHECK thêm `entity_id` 1–100 ký tự, `before/after` phải là object JSON | DB tự chặn dữ liệu sai, không chỉ dựa vào code |
+| — | SQL thu hồi quyền **chép nguyên văn** vào migration (không tham chiếu hằng số) | Migration đã chạy không được đổi theo code sau này; unit test so 3 bản (class, migration, roles.sql) |
+
+Bản sửa code review đi kèm: S3 (`PageRequest` chặn trang ≤ 100.000), S4 (`KeyImportRejectedException`), S5
+(`role` sai ⇒ 400 `identity.bad_role`, đổi `IUserDirectory.ListAsync` sang `Result<…>`), N1 (chú thích `Error.cs` + ADR-004).
 
 ---
 

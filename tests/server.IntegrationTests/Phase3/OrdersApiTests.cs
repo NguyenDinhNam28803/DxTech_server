@@ -353,7 +353,8 @@ public class OrdersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAs
     {
         ProductVariant manual = await NewVariantAsync(keys: 0, DeliveryType.Manual);
         await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        // Ngoại lệ riêng (code review Phase 4, S4): handler web chỉ bắt đúng loại này, lỗi EF/Npgsql không bị nuốt.
+        await Assert.ThrowsAsync<KeyImportRejectedException>(() =>
             scope.ServiceProvider.GetRequiredService<KeyImporter>().RunAsync(manual.Sku, ["KEY-12345"], "x", null, false, default));
     }
 }

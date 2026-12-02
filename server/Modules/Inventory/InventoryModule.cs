@@ -77,7 +77,7 @@ public static class InventoryModule
 
             return 0;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or Microsoft.EntityFrameworkCore.DbUpdateException)
+        catch (Exception ex) when (ex is KeyImportRejectedException or Microsoft.EntityFrameworkCore.DbUpdateException)
         {
             await output.WriteLineAsync($"import-keys THẤT BẠI — không ghi gì: {ex.GetBaseException().Message}");
             return 1;
