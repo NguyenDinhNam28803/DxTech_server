@@ -39,6 +39,11 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.CreatedAt).HasDefaultValueSql("now()");
         builder.Property(p => p.UpdatedAt).HasDefaultValueSql("now()");
 
+        builder.Property(p => p.Version)
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .IsRowVersion();
+
         builder.Property<NpgsqlTsVector>(SearchVector)
             .HasColumnName("search_vector")
             .HasComputedColumnSql(CatalogSql.ProductSearchVector, stored: true);

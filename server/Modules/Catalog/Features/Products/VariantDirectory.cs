@@ -28,4 +28,20 @@ internal sealed class VariantDirectory(AppDbContext db) : IVariantDirectory
         return rows.Select(r => new VariantListing(
             r.Id, r.Sku, r.ProductName, r.VariantName, SnakeCaseEnumConverter<DeliveryType>.ToProvider(r.DeliveryType), r.Active)).ToList();
     }
+
+    public async Task<IReadOnlyDictionary<Guid, VariantProductRef>> GetProductsAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken ct)
+    {
+        if (variantIds.Count == 0)
+        {
+            return new Dictionary<Guid, VariantProductRef>();
+        }
+
+        Guid[] ids = variantIds.Distinct().ToArray();
+        // IgnoreQueryFilters: đơn cũ vẫn phải gom đúng sản phẩm dù gói/sản phẩm đã bị xoá mềm sau đó.
+        return await (from v in db.Set<ProductVariant>().IgnoreQueryFilters().AsNoTracking()
+                      join p in db.Set<Product>().IgnoreQueryFilters().AsNoTracking() on v.ProductId equals p.Id
+                      where ids.Contains(v.Id)
+                      select new VariantProductRef(v.Id, p.Id, p.Name))
+            .ToDictionaryAsync(r => r.VariantId, ct);
+    }
 }

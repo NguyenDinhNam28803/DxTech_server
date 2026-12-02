@@ -30,6 +30,12 @@ public static class CatalogModule
         services.AddScoped(sp => new GetProductBySlugHandler(
             sp.GetRequiredService<Infrastructure.Persistence.AppDbContext>(),
             sp.GetRequiredService<Inventory.Contracts.IStockQuery>()));
+        services.AddScoped(sp => new Features.Admin.AdminCatalogHandler(
+            sp.GetRequiredService<Infrastructure.Persistence.AppDbContext>(),
+            sp.GetRequiredService<Inventory.Contracts.IStockQuery>(),
+            sp.GetRequiredService<Sales.Contracts.IOrderActivity>(),
+            sp.GetRequiredService<Audit.Contracts.IAdminAudit>(),
+            sp.GetRequiredService<TimeProvider>()));
         services.AddScoped<DemoCatalogSeeder>();
         services.AddScoped<Contracts.IVariantPricing, VariantPricing>();
         services.AddScoped<Contracts.IVariantDirectory, VariantDirectory>();

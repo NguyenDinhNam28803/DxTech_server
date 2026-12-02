@@ -277,6 +277,41 @@ mô tả sản phẩm, tách endpoint `PUT …/products/{id}/content` với poli
   - Có dòng `variant.price_change` đúng `before/after`.
 - Cố ý phá: bỏ chụp giá ở OrderItem (đơn cũ đổi theo) · bỏ thứ tự 2 câu ở B4 · ghi nhật ký thiếu giá cũ.
 
+## B8. Ghi chú triển khai (02/12/2026, sau khi code PR-24)
+
+Những điểm lệch hoặc bổ sung so với B1–B7, kèm lý do:
+
+| # | Thiết kế ban đầu | Thực tế | Lý do |
+|---|---|---|---|
+| 1 | "Không migration" | Có migration `Catalog_ProductVersion`, nhưng **không sinh SQL** (chỉ ghi lịch sử EF) | `Product` chưa có thuộc tính `Version` ánh xạ `xmin`. `xmin` là cột hệ thống của PostgreSQL nên EF chỉ cập nhật snapshot model. Đã kiểm tra bằng `dotnet ef migrations script` |
+| 2 | `imageUrl` chỉ `/media/…` | Nhận `/media/…` **và** `/products/…` | Dữ liệu mẫu (seed) đang dùng `/products/*.svg`. Nếu chỉ nhận `/media`, admin mở rồi lưu một sản phẩm mẫu sẽ bị báo lỗi ảnh. Cả hai đều là đường dẫn nội bộ một cấp, không có `..`, không có host |
+| 3 | SKU luôn kiểm tra regex | SKU **không đổi** thì không kiểm tra lại định dạng | Dữ liệu cũ có thể theo luật cũ. Bắt sửa SKU chỉ để đổi giá sẽ làm hỏng đối chiếu key/đơn |
+| 4 | Đổi cách giao (delivery) không nhắc | 422 `catalog.delivery_has_stock` nếu gói còn key `available` | Đổi `license_key` → `manual` khi còn key thì key đã nhập sẽ không bao giờ được giao |
+| 5 | Gói mặc định: chỉ chạy hai câu UPDATE | Thêm 422 `catalog.variant_inactive`: gói đang tắt không được làm gói mặc định | Trang bán chọn gói mặc định để hiển thị trước. Gói tắt mà là mặc định thì khách thấy gói không mua được |
+| 6 | Không nói gói đầu tiên | Gói **đầu tiên** của sản phẩm tự thành gói mặc định | Tránh sản phẩm có gói nhưng không có gói mặc định |
+| 7 | — | **S1** (code review Phase 4) làm luôn ở PR này: top sản phẩm gom theo gói ở SQL, rồi theo **sản phẩm hiện tại** ở bộ nhớ (qua `IVariantDirectory.GetProductsAsync`, có `IgnoreQueryFilters` để gói đã xoá vẫn gom đúng). `TopProduct` thêm `ProductId` | PR-24 cho đổi tên sản phẩm. Nếu vẫn gom theo tên chụp trên đơn thì một sản phẩm bị tách thành hai dòng |
+| 8 | 409 `sales.price_changed` "kèm báo giá mới" | Chỉ trả mã lỗi và tổng mới trong `detail`. Web gọi lại `POST /api/cart/quote` để lấy báo giá đầy đủ | Không lặp cấu trúc báo giá trong ProblemDetails. Web vốn đã có luồng quote |
+| 9 | — | Sửa sản phẩm/gói mà **không có trường nào đổi** thì không ghi nhật ký và không tăng version | Bấm "Lưu" hai lần không tạo dòng nhật ký rác |
+| 10 | — | Sửa gói ghi **hai** loại nhật ký tách nhau: `variant.price_change` (chỉ giá) và `variant.update` (các trường khác, chỉ trường đổi) | Trang lịch sử giá lọc theo `action` mà không phải đọc JSON |
+
+**Mã lỗi PR-24:**
+
+| HTTP | Mã | Khi nào |
+|---|---|---|
+| 400 | `catalog.invalid` | Lỗi dữ liệu, kèm `errors` theo từng trường. Gồm cả việc đổi slug |
+| 404 | `catalog.product_not_found` / `catalog.variant_not_found` | Không có, hoặc đã xoá |
+| 409 | `catalog.slug_taken` / `catalog.sku_taken` | Trùng. Kiểm tra trước, và bắt cả vi phạm unique index khi hai request đua nhau |
+| 409 | `catalog.product_changed` / `catalog.variant_changed` | Lệch `version` (`xmin`) |
+| 409 | `sales.price_changed` | `expectedTotalVnd` khác tổng hiện tại |
+| 422 | `catalog.price_change_large` | Giá đổi > 50 % mà thiếu `confirmLargeChange` |
+| 422 | `catalog.has_stock` / `catalog.has_pending_orders` | Xoá khi còn key hoặc còn đơn chờ thanh toán |
+| 422 | `catalog.delivery_has_stock` / `catalog.variant_inactive` | Như mục 4 và 5 ở bảng trên |
+
+**Test:**
+- Unit `CatalogRulesTests`: 40 ca.
+- Integration `AdminCatalogApiTests`: 10 ca, phủ toàn bộ B7, thêm S1, xoá có đơn chờ, tắt sản phẩm ⇒ trang bán 404, slug dùng lại được sau khi xoá.
+- "Bỏ chụp giá ở OrderItem" không phá thử được: giá chụp nằm trong constructor `OrderItem` của PR-11 và không có đường đọc giá hiện tại để "quên" chụp. Test "đơn cũ giữ giá cũ" vẫn khoá hành vi này.
+
 ---
 
 # Phần C — PR-25: Xuất CSV

@@ -105,6 +105,13 @@ public sealed partial class CreateOrderHandler
                 "Giỏ hàng đã thay đổi (hết hàng hoặc ngừng bán). Vui lòng xem lại giỏ hàng.");
         }
 
+        if (request.ExpectedTotalVnd is long expected && expected != quote.TotalVnd)
+        {
+            // Tiền không bao giờ sai (server luôn tính lại), nhưng khách phải thấy số mới trước khi nhận mã QR.
+            return Error.Conflict("sales.price_changed",
+                $"Giá đã thay đổi: tổng mới là {quote.TotalVnd.ToString("N0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.')} ₫. Vui lòng kiểm tra lại giỏ hàng.");
+        }
+
         var order = new Order(userId, idempotencyKey, user.Email, user.FullName, now)
         {
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
