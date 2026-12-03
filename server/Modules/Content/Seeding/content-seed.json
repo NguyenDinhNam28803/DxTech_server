@@ -7603,6 +7603,231 @@
      ]
     }
    ]
+  },
+  {
+   "postType": "news",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "cach-kiem-tra-windows-office-da-kich-hoat",
+   "title": "Cách kiểm tra Windows và Office đã kích hoạt bản quyền",
+   "excerpt": "Chỉ nhà phát hành mới xác nhận được một giấy phép có hợp lệ hay không — và họ làm việc đó ngay trên máy của bạn. Hướng dẫn kiểm tra trạng thái kích hoạt Windows, Office và Microsoft 365 theo cách chính thức.",
+   "label": "HƯỚNG DẪN",
+   "keyPoints": [
+    "Windows: Cài đặt › Hệ thống › Kích hoạt",
+    "Office: Tệp › Tài khoản › Thông tin sản phẩm",
+    "Không dán key vào trang \"kiểm tra key\" không rõ nguồn gốc"
+   ],
+   "sortOrder": 0,
+   "publishedAt": "2026-12-03T09:00:00+07:00",
+   "readingMinutes": null,
+   "coverImageUrl": "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80",
+   "coverImageAlt": "Người dùng làm việc trên máy tính xách tay",
+   "isFeatured": false,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Không có công cụ công khai nào của Microsoft cho phép bên thứ ba \"tra cứu\" một product key là thật hay giả. Cách đáng tin duy nhất là xem trạng thái kích hoạt ngay trên máy, nơi Windows và Office đã đối chiếu giấy phép với máy chủ của nhà phát hành."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "callout",
+     "tone": "info",
+     "spans": [
+      {
+       "text": "Mua key tại DXTechs? Đăng nhập và mở mục Đơn hàng để xem lại key, loại giấy phép và hướng dẫn kích hoạt của từng đơn."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "heading",
+     "level": 2,
+     "text": "Windows 11"
+    },
+    {
+     "id": "b4",
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "Mở Cài đặt (Settings) › Hệ thống (System) › Kích hoạt (Activation)."
+       }
+      ],
+      [
+       {
+        "text": "Dòng trạng thái kích hoạt hiển thị \"Đang hoạt động\" (Active) nghĩa là Windows đã được kích hoạt."
+       }
+      ],
+      [
+       {
+        "text": "Nếu có dòng \"giấy phép kỹ thuật số liên kết với tài khoản Microsoft\", bạn có thể cài lại máy mà không cần nhập lại key."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b5",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Với Windows 10, mục này nằm ở Cài đặt › Cập nhật & Bảo mật (Update & Security) › Kích hoạt."
+      }
+     ]
+    },
+    {
+     "id": "b6",
+     "type": "heading",
+     "level": 3,
+     "text": "Kiểm tra nhanh bằng lệnh"
+    },
+    {
+     "id": "b7",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mở Command Prompt và chạy các lệnh sau (không cần quyền quản trị):"
+      }
+     ]
+    },
+    {
+     "id": "b8",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "slmgr /xpr — cho biết Windows đã kích hoạt vĩnh viễn hay có thời hạn."
+       }
+      ],
+      [
+       {
+        "text": "slmgr /dli — hiển thị thông tin giấy phép, gồm 5 ký tự cuối của key và kênh phân phối (Retail, OEM hoặc Volume)."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b9",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Kênh phân phối giúp bạn đối chiếu với loại giấy phép đã mua. Ví dụ: bạn mua giấy phép bán lẻ nhưng máy báo kênh Volume/KMS là dấu hiệu cần kiểm tra lại nguồn gốc."
+      }
+     ]
+    },
+    {
+     "id": "b10",
+     "type": "heading",
+     "level": 2,
+     "text": "Office (bản mua một lần)"
+    },
+    {
+     "id": "b11",
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "Mở Word hoặc Excel › Tệp (File) › Tài khoản (Account)."
+       }
+      ],
+      [
+       {
+        "text": "Mục Thông tin sản phẩm (Product Information) hiển thị \"Sản phẩm đã được kích hoạt\" (Product Activated) cùng tên phiên bản."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b12",
+     "type": "heading",
+     "level": 2,
+     "text": "Microsoft 365 (thuê bao)"
+    },
+    {
+     "id": "b13",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Đăng nhập trang tài khoản Microsoft, mục Dịch vụ & gói đăng ký, để xem gói đang dùng và ngày gia hạn. Trong ứng dụng Office, mục Tệp › Tài khoản cũng hiển thị tên gói đăng ký."
+      }
+     ]
+    },
+    {
+     "id": "b14",
+     "type": "heading",
+     "level": 2,
+     "text": "Phần mềm diệt virus và phần mềm khác"
+    },
+    {
+     "id": "b15",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hầu hết phần mềm có mục Giấy phép hoặc Tài khoản trong ứng dụng, hiển thị trạng thái và ngày hết hạn. Đối chiếu ngày hết hạn với thời hạn ghi trên đơn hàng."
+      }
+     ]
+    },
+    {
+     "id": "b16",
+     "type": "heading",
+     "level": 2,
+     "text": "Nếu máy báo chưa kích hoạt"
+    },
+    {
+     "id": "b17",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "Kiểm tra kết nối Internet và ngày giờ của máy."
+       }
+      ],
+      [
+       {
+        "text": "Kiểm tra phiên bản: key Windows Pro không kích hoạt được Windows Home và ngược lại."
+       }
+      ],
+      [
+       {
+        "text": "Dùng nút Khắc phục sự cố (Troubleshoot) trong trang Kích hoạt của Windows."
+       }
+      ],
+      [
+       {
+        "text": "Nếu mua tại DXTechs: liên hệ hỗ trợ kèm mã đơn hàng. Không gửi key qua bình luận hay nhóm chat công khai."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b18",
+     "type": "callout",
+     "tone": "warn",
+     "spans": [
+      {
+       "text": "Không dán key vào các trang web \"kiểm tra key miễn phí\" không rõ nguồn gốc: key có thể bị thu thập và dùng mất lượt kích hoạt. Cũng không dùng công cụ \"kích hoạt\" không chính thức — đây là nguồn phát tán mã độc phổ biến."
+      }
+     ]
+    },
+    {
+     "id": "b19",
+     "type": "faq",
+     "question": "Trang web báo key \"hợp lệ\" có nghĩa là key chính hãng không?",
+     "answer": [
+      {
+       "text": "Không. Chỉ nhà phát hành xác nhận được giấy phép, thông qua bước kích hoạt trên máy. Một trang web bên ngoài nhiều nhất chỉ kiểm tra được định dạng ký tự."
+      }
+     ]
+    }
+   ]
   }
  ]
 }
