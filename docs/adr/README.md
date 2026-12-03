@@ -20,7 +20,7 @@ Chi tiết so sánh và sơ đồ: tài liệu "DXTechs — Thiết kế Server 
 | [013](013-payments.md) | Thanh toán: chuyển khoản VietQR qua dịch vụ đối soát (SePay đầu tiên), webhook idempotent, mã đơn không dấu | **Đã duyệt** 26/11 — chờ chọn nhà cung cấp cụ thể |
 | [014](014-license-key-encryption.md) | License key: AES-256-GCM (AAD theo gói), HMAC chống trùng, xoay khoá, sao lưu khoá riêng | **Áp dụng** (PR-11) |
 | [015](015-content-module.md) | Module Content: tin tức, giải pháp, đào tạo trong hệ thống; nội dung dạng khối; role `editor`; media an toàn; lead | **Đã duyệt** 27/11 |
-| [016](016-ai-assistant.md) | Module Assistant: AI tư vấn trong server, Messages API + vòng lặp tool qua `ILlmClient`, lịch sử append-only (preserved thinking), SSE, trần chi phí | **Đề xuất** 03/12 — chờ duyệt (AI-0a) |
+| [016](016-ai-assistant.md) | Module Assistant: AI tư vấn trong server, Messages API + vòng lặp tool qua `ILlmClient`, lịch sử append-only (preserved thinking), SSE, trần chi phí | **Đã duyệt** 03/12 (bắt buộc đăng nhập, trần 10 USD/ngày) |
 
 ## Thêm ADR mới
 Tạo file `NNN-ten-ngan.md` theo cùng khuôn. Không sửa nội dung một ADR đã chấp nhận: muốn đổi thì viết ADR mới và ghi "Thay thế ADR-NNN".

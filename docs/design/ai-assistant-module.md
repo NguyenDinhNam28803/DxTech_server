@@ -1,6 +1,7 @@
 # Thiết kế module `Assistant` — AI tư vấn sản phẩm
 
-- **Ngày:** 03/12/2026 · **Bước:** AI-0a · **Trạng thái:** chờ Backend Lead duyệt
+- **Ngày:** 03/12/2026 · **Bước:** AI-0a · **Trạng thái:** **đã duyệt** 03/12 (B22) — bắt buộc đăng nhập, trần 10 USD/ngày,
+  đóng hội thoại khi đổi prompt, thêm `ICatalogSearch` + `IOrderLookup`
 - **Quyết định nền:** `docs/adr/016-ai-assistant.md`. Tài liệu này là phần "làm thế nào"; lý do nằm ở ADR.
 - **Phạm vi:** AI-0c (schema), AI-1a (vòng lặp + tool catalog), AI-1b (SSE + Nginx + widget), AI-2 (tra đơn, chuyển người
   thật). Bộ eval (AI-0b) có tài liệu riêng.
@@ -53,9 +54,7 @@ Quy ước như các schema khác: id `uuid` v7 do ứng dụng sinh (ADR-006), 
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | `id` | uuid PK | |
-| `user_id` | uuid NULL | khách đã đăng nhập; NULL = ẩn danh (sau AI-P) |
-| `owner_token_hash` | bytea NULL | SHA-256 của token ngẫu nhiên 32 byte trả cho khách ẩn danh (token đủ entropy nên SHA thuần là đủ) |
-| `ip_hash` | bytea NOT NULL | HMAC-SHA256(IP, `Assistant:IpHashKey`) |
+| `user_id` | uuid NOT NULL | chủ hội thoại (bắt buộc đăng nhập — không lưu IP, không có hội thoại ẩn danh) |
 | `prompt_version` | text NOT NULL | ghim phiên bản system prompt + bộ tool |
 | `model` | text NOT NULL | model cấu hình lúc tạo |
 | `status` | text NOT NULL | `open` · `closed` (hết lượt / đổi prompt) · `handed_off` |
@@ -64,7 +63,7 @@ Quy ước như các schema khác: id `uuid` v7 do ứng dụng sinh (ADR-006), 
 | `cost_micro_usd` | bigint NOT NULL DEFAULT 0 | cộng dồn, để xem hội thoại đắt |
 | `created_at`, `last_message_at` | timestamptz | |
 
-CHECK: `user_id IS NOT NULL OR owner_token_hash IS NOT NULL`. Index: `(user_id, last_message_at DESC)`,
+Index: `(user_id, last_message_at DESC)`,
 `(last_message_at)` cho job xoá.
 
 ### 2.2 `assistant.messages` — chỉ thêm
@@ -129,7 +128,7 @@ theo `ON DELETE CASCADE`. Trigger khoá ngoại của PostgreSQL chạy với qu
 | Method | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
 | GET | `/api/assistant/status` | công khai | `{enabled, requiresLogin, notice}` — web quyết định hiện widget |
-| POST | `/api/assistant/chat` | theo cờ | body `{conversationId?, ownerToken?, message}` → `text/event-stream` |
+| POST | `/api/assistant/chat` | theo cờ | body `{conversationId?, message}` → `text/event-stream` |
 | GET | `/api/assistant/conversations/{id}` | chủ hội thoại | lịch sử hiển thị (`display_text` + thẻ), không trả `content` thô |
 | POST | `/api/assistant/messages/{id}/feedback` | chủ hội thoại | `{rating: 1 \| -1, reason?}` |
 | GET | `/api/admin/assistant/conversations` | `admin` | (AI-P) danh sách, lọc 👎, xem từng hội thoại |
@@ -232,7 +231,7 @@ giới hạn bằng `ToolInputValidator` trước khi chạy.
 | `get_product` | `slug` | sản phẩm + `variants[{variant_id, name, term_months, seats, license_type, price_vnd, compare_at_price_vnd, in_stock}]` | `ICatalogSearch` + `IStockQuery` |
 | `compare_variants` | `variant_ids` (2–4 uuid) | các gói đặt cạnh nhau: giá, thời hạn, số người dùng, giá/tháng (server tính) | `IVariantPricing` + `ICatalogSearch` |
 | `check_stock` | `variant_ids` (1–5) | `{variant_id: "in_stock" \| "low" \| "out_of_stock"}` | `IStockQuery` (`cap` = 5, không lộ số thật) |
-| `get_my_orders` (AI-2) | `limit` (1–5) | `[{order_code, status, created_at, items[{product_name, variant_name}]}]` hoặc `is_error: "cần đăng nhập"` | `IOrderLookup` (mới), `userId` từ JWT |
+| `get_my_orders` (AI-2) | `limit` (1–5) | `[{order_code, status, created_at, items[{product_name, variant_name}]}]`  | `IOrderLookup` (mới), `userId` từ JWT |
 | `handoff_to_human` (AI-2) | `summary` (≤ 500 ký tự, nhu cầu khách do model tóm tắt) | `{ok: true}` | không ghi DB — server phát SSE `handoff` |
 
 Lưu ý:
@@ -272,8 +271,7 @@ system[1]  Tóm tắt catalog (BuildPromptSummaryAsync) — KHÔNG giá, KHÔNG 
 messages   … lịch sử …                                                                ← cache tự động phần đuôi
 ```
 
-- **Không** đưa vào system: giờ hiện tại, id hội thoại, tên/email khách, trạng thái đăng nhập. Cần trạng thái đăng nhập
-  thì tool `get_my_orders` tự trả lỗi "cần đăng nhập".
+- **Không** đưa vào system: giờ hiện tại, id hội thoại, tên/email khách, số tiền, tồn kho.
 - Tóm tắt catalog chỉ đổi khi thêm/bớt/đổi tên sản phẩm; sinh lại tối đa mỗi 10 phút. Mỗi lần đổi là một lần ghi cache
   (×1,25 giá input) — chấp nhận được. Đổi tóm tắt **không** đổi `prompt_version`: hội thoại đang mở dùng tiếp bản tóm tắt
   lúc tạo (lưu theo `prompt_version` + hash tóm tắt trong bộ nhớ đệm), để tiền tố của hội thoại không đổi giữa chừng.
@@ -291,7 +289,7 @@ Ghi bằng `Response.WriteAsync` + `FlushAsync` sau mỗi sự kiện; gửi dò
 
 | `event` | `data` (JSON) | Ghi chú |
 |---|---|---|
-| `meta` | `{conversationId, ownerToken?, messageId}` | sự kiện đầu tiên; `ownerToken` chỉ khi tạo hội thoại ẩn danh |
+| `meta` | `{conversationId, messageId}` | sự kiện đầu tiên |
 | `status` | `{text: "Đang tìm sản phẩm…"}` | khi model bắt đầu gọi tool; lấp khoảng lặng của thinking |
 | `delta` | `{text}` | chữ trả lời, nối dần |
 | `card` | `{slug, name, variantName?, priceVnd, compareAtPriceVnd?, inStock, url}` | do server dựng từ kết quả tool |
@@ -332,8 +330,8 @@ location bị thiếu.
 ```jsonc
 "Assistant": {
   "Enabled": false,
-  "AllowedRoles": ["admin", "editor"],     // AI-P; rỗng = mọi người (kể cả ẩn danh nếu RequireLogin = false)
-  "RequireLogin": true,
+  "AllowedRoles": ["admin", "editor"],     // AI-P; rỗng = mọi tài khoản đã đăng nhập
+                                           // bắt buộc đăng nhập (B22) — không có cấu hình mở cho khách ẩn danh
   "Model": "",                             // đặt trong .env trên VPS, chọn sau eval (B21)
   "Effort": "low",
   "Thinking": "adaptive",                  // "between_tools" chỉ hợp lệ với hạng Sonnet
@@ -342,13 +340,13 @@ location bị thiếu.
   "MaxToolRounds": 5,
   "MaxTurnsPerConversation": 30,
   "MaxMessageChars": 2000,
-  "DailyBudgetUsd": 10,                    // số thật theo B10
+  "DailyBudgetUsd": 10,                    // chốt 03/12 (B22); chỉnh khi có B10
   "RetentionDays": 90,
   "Pricing": { "<model>": { "InputPerMTok": 0, "OutputPerMTok": 0, "CacheReadPerMTok": 0, "CacheWritePerMTok": 0 } }
 }
 ```
 
-Bí mật (`.env` trên VPS, không vào repo): `ANTHROPIC_API_KEY`, `Assistant__IpHashKey`. Khi khởi động: `Enabled = true`
+Bí mật (`.env` trên VPS, không vào repo): `ANTHROPIC_API_KEY`. Khi khởi động: `Enabled = true`
 mà thiếu key/model/giá → **không** khởi động được (fail fast, giống cấu hình thanh toán).
 
 ---
@@ -393,10 +391,11 @@ Mỗi request một dòng log có cấu trúc (không nội dung tin nhắn): `c
 | AI-2 | `get_my_orders` + `IOrderLookup`, `handoff_to_human` + form lead |
 | AI-P | API admin (§3), cảnh báo (§11), gom 👎 vào eval v2 |
 
-## 14. Câu hỏi cần Backend Lead chốt khi duyệt
+## 14. Đã chốt khi duyệt (03/12/2026, B22)
 
-1. Giai đoạn mở cho khách có cho **ẩn danh** dùng không (`RequireLogin`)? Ẩn danh tăng chuyển đổi nhưng tăng rủi ro lạm dụng
-   chi phí; đề xuất: bắt đầu `RequireLogin = true`, xem số liệu AI-P rồi quyết.
-2. Trần chi phí ngày ban đầu (đề xuất 10 USD/ngày, chỉnh theo B10).
-3. Đồng ý **đóng hội thoại khi đổi prompt** (thay vì giữ nhiều phiên bản prompt song song).
-4. Đồng ý thêm 2 contract đọc `ICatalogSearch` (Catalog) và `IOrderLookup` (Sales).
+1. **Bắt buộc đăng nhập** mới dùng được trợ lý — cả giai đoạn thử nội bộ lẫn khi mở cho khách. Đơn giản hoá: bỏ token chủ
+   hội thoại ẩn danh, bỏ cột IP, rate limit và trần lượt theo tài khoản. Widget hiện nút "Đăng nhập để hỏi trợ lý" khi
+   chưa đăng nhập (`GET /api/assistant/status` trả `requiresLogin: true`).
+2. **Trần chi phí 10 USD/ngày**, chỉnh lại khi công ty chốt ngân sách tháng (B10).
+3. **Đóng hội thoại khi đổi prompt** (`prompt_version` khác) — web nhận 409 `assistant.conversation_closed` và mở hội thoại mới.
+4. **Thêm contract đọc** `ICatalogSearch` (Catalog, AI-1a) và `IOrderLookup` (Sales, AI-2).

@@ -1,6 +1,6 @@
 # ADR-016: Module Assistant — AI tư vấn sản phẩm chạy trong server, gọi Messages API qua `ILlmClient`
 
-- **Trạng thái:** Đề xuất (03/12/2026) — chờ Backend Lead duyệt (bước AI-0a)
+- **Trạng thái:** **Đã duyệt** (03/12/2026, Backend Lead — B22). Bốn điểm chốt khi duyệt: xem mục "Chốt khi duyệt" cuối ADR
 - **Ngày:** 2026-12-03
 - **Liên quan:** ADR-001 (modular monolith), ADR-002 (một DbContext), ADR-006 (id, thời gian), ADR-009 (role DB),
   ADR-011 (API ở subdomain riêng), ADR-012 (xác thực, role, policy), ADR-015 (Content — bảng `leads`);
@@ -90,8 +90,8 @@ Contracts cần dùng:
   `UPDATE`/`DELETE` trên `assistant.messages`, `assistant.tool_calls`.
 - System prompt + bộ tool có **phiên bản** (`prompt_version`). Hội thoại ghim phiên bản lúc tạo; khi deploy phiên bản mới,
   hội thoại cũ **đóng** và khách bắt đầu hội thoại mới (không trộn tiền tố).
-- **Khai báo đủ tool ngay từ lượt đầu**, kể cả `get_my_orders` cho khách chưa đăng nhập (tool trả `is_error: "cần đăng
-  nhập"`). Thêm tool giữa hội thoại làm mất hiệu lực thinking cũ.
+- **Khai báo đủ tool ngay từ lượt đầu**, kể cả 2 tool của AI-2 (trước khi AI-2 xong, tool trả `is_error: "Tính năng
+  chưa mở"`). Thêm tool giữa hội thoại làm mất hiệu lực thinking cũ.
 - Hội thoại giới hạn 30 lượt khách; quá thì mời mở hội thoại mới (không nén/tóm tắt lịch sử ở giai đoạn này).
 - Ghi `model` thực tế của từng response: fallback sang model khác thì model đó chạy **không có** thinking của model gốc —
   cần biết khi đọc log và khi chấm eval.
@@ -126,7 +126,7 @@ Contracts cần dùng:
 - Đổi `effort` ở cấp request làm hỏng cache → `effort` cố định theo cấu hình, không đổi theo lượt.
 - **Trần chi phí ngày** (`Assistant:DailyBudgetUsd`): vượt trần → trợ lý trả "tạm ngưng" + nút gặp nhân viên tới hết ngày
   (giờ VN). Có thể vượt trần một chút (bằng số request đang chạy song song) — chấp nhận, đổi lại không cần khoá toàn cục.
-- Rate limit: 10 tin/phút, 60 tin/giờ cho mỗi người dùng (hoặc IP nếu chưa đăng nhập); tin nhắn ≤ 2.000 ký tự; mỗi hội
+- Rate limit: 10 tin/phút, 60 tin/giờ cho mỗi tài khoản (bắt buộc đăng nhập); tin nhắn ≤ 2.000 ký tự; mỗi hội
   thoại chỉ một request đang chạy (409 `assistant.busy`).
 - Message Batches (giảm 50%) chỉ dùng cho eval.
 
@@ -145,8 +145,8 @@ Contracts cần dùng:
 
 - Prompt không chứa tên, email, số điện thoại, MST của khách. `get_my_orders` chỉ trả mã đơn, trạng thái, tên sản phẩm,
   ngày — không email, không key.
-- IP lưu dạng **HMAC-SHA256 với khoá bí mật** (`Assistant:IpHashKey` trong `.env`), không SHA thuần (không gian IPv4 đủ
-  nhỏ để dò ngược).
+- **Không lưu IP** trong schema `assistant`: bắt buộc đăng nhập nên rate limit và truy vết theo tài khoản; bớt một loại dữ
+  liệu cá nhân phải giải trình (nguyên tắc tối thiểu hoá dữ liệu, NĐ 13).
 - Hội thoại (kèm messages, tool_calls, feedback) xoá sau **90 ngày** bằng job nền, như `RefreshTokenCleanup`.
   `usage_daily` là số tổng hợp, không có dữ liệu cá nhân — giữ lâu dài để đối chiếu hoá đơn.
 - Log ứng dụng **không** ghi nội dung tin nhắn; chỉ id, model, số token, độ trễ, `stop_reason`, tên tool.
@@ -183,3 +183,12 @@ khi tắt — web ẩn widget theo `GET /api/assistant/status`.
 | B10 | Ngân sách AI/tháng + ngoại lệ gói SDK + hạn mức chi tiêu trên Console | Công ty |
 | B21 | Chọn model sau eval AI-0b/AI-1a | Backend Lead |
 | AI-1a | Bài tự kiểm preserved thinking (3 request) trước khi viết tiếp vòng lặp | Claude |
+
+## Chốt khi duyệt (03/12/2026)
+
+| # | Câu hỏi | Quyết định | Hệ quả thiết kế |
+|---|---|---|---|
+| 1 | Cho khách chưa đăng nhập dùng? | **Không — bắt buộc đăng nhập** | `conversations.user_id` NOT NULL; bỏ token chủ hội thoại ẩn danh và cột IP; rate limit theo tài khoản |
+| 2 | Trần chi phí ngày ban đầu | **10 USD/ngày** (`Assistant:DailyBudgetUsd`), chỉnh khi có B10 | Vượt trần → "tạm ngưng" tới hết ngày giờ VN |
+| 3 | Đổi prompt thì sao? | **Đóng hội thoại** (409 `assistant.conversation_closed`, web mở hội thoại mới) | Không giữ nhiều phiên bản prompt song song |
+| 4 | Thêm contract đọc | **Đồng ý** `ICatalogSearch` (Catalog), `IOrderLookup` (Sales) | Không đổi bảng của Catalog/Sales; test kiến trúc giữ nguyên |
