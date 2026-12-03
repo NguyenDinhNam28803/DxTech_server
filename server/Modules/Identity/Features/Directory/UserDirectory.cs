@@ -26,7 +26,7 @@ internal sealed class UserDirectory(AppDbContext db) : IUserDirectory
 
         IQueryable<User> q = filtered.Value;
         int total = await q.CountAsync(ct);
-        List<User> rows = await Ordered(q).Skip(page.Skip).Take(page.PageSize).ToListAsync(ct);
+        List<Row> rows = await Project(Ordered(q).Skip(page.Skip).Take(page.PageSize)).ToListAsync(ct);
         return new PagedResult<UserDirectoryEntry>(rows.Select(ToEntry).ToList(), page.Page, page.PageSize, total);
     }
 
@@ -38,7 +38,7 @@ internal sealed class UserDirectory(AppDbContext db) : IUserDirectory
             throw new ArgumentException(filtered.Error.Message, nameof(role));
         }
 
-        await foreach (User u in Ordered(filtered.Value).AsAsyncEnumerable().WithCancellation(ct))
+        await foreach (Row u in Project(Ordered(filtered.Value)).AsAsyncEnumerable().WithCancellation(ct))
         {
             yield return ToEntry(u);
         }
@@ -71,6 +71,21 @@ internal sealed class UserDirectory(AppDbContext db) : IUserDirectory
     }
 
     private static IOrderedQueryable<User> Ordered(IQueryable<User> q) => q.OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id);
+
+    /// <summary>
+    /// Chỉ đọc các cột hiển thị — KHÔNG nạp <c>password_hash</c>, security stamp… vào bộ nhớ khi liệt kê hay xuất file
+    /// (review PR #25 mục N3; trước PR-25 danh sách cũng chiếu cột như vậy).
+    /// </summary>
+    private static IQueryable<Row> Project(IQueryable<User> q)
+        => q.Select(u => new Row(u.Id, u.Email, u.FullName, u.Role, u.Status, u.CompanyName, u.CreatedAt, u.LastLoginAt, u.TaxCode));
+
+    private sealed record Row(
+        Guid Id, string Email, string FullName, UserRole Role, UserStatus Status, string? CompanyName,
+        DateTimeOffset CreatedAt, DateTimeOffset? LastLoginAt, string? TaxCode);
+
+    private static UserDirectoryEntry ToEntry(Row u)
+        => new(u.Id, u.Email, u.FullName, UserRoles.Name(u.Role), SnakeCaseEnumConverter<UserStatus>.ToProvider(u.Status),
+            u.CompanyName, u.CreatedAt, u.LastLoginAt, u.TaxCode);
 
     public async Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {

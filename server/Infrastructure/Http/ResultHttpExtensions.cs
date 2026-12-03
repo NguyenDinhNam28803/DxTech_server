@@ -72,6 +72,12 @@ public static class ResultHttpExtensions
         }
 
         problem.Extensions["code"] = error.Code;
+        if (error.RetryAfter is TimeSpan wait)
+        {
+            long seconds = Math.Max(1, (long)Math.Ceiling(wait.TotalSeconds));
+            httpContext.Response.Headers[Microsoft.Net.Http.Headers.HeaderNames.RetryAfter] = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            problem.Extensions["retryAfterSeconds"] = seconds;
+        }
 
         return new ObjectResult(problem)
         {

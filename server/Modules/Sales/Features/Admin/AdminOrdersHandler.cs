@@ -77,6 +77,17 @@ public sealed class AdminOrdersHandler
             q = q.Where(o => o.Status == s);
         }
 
+        // Ngoài khoảng hợp lý ⇒ 400 thay vì 500: 0001-01-01 đổi sang UTC lùi về năm 0, 9999-12-31 + 1 ngày tràn
+        // (review PR #25 mục L1).
+        foreach ((string field, DateOnly? day) in new[] { ("from", filter.From), ("to", filter.To) })
+        {
+            if (day is { } d && (d < MinFilterDay || d > MaxFilterDay))
+            {
+                return Error.Validation("sales.bad_range", "Ngày ngoài khoảng cho phép.",
+                    new Dictionary<string, string[]> { [field] = [$"Từ {MinFilterDay:yyyy-MM-dd} đến {MaxFilterDay:yyyy-MM-dd}."] });
+            }
+        }
+
         if (filter.From is { } from && filter.To is { } to && from > to)
         {
             return Error.Validation("sales.bad_range", "Ngày bắt đầu sau ngày kết thúc.",
@@ -114,6 +125,9 @@ public sealed class AdminOrdersHandler
 
         return Result.Success(q);
     }
+
+    internal static readonly DateOnly MinFilterDay = new(2020, 1, 1);
+    internal static readonly DateOnly MaxFilterDay = new(2100, 12, 31);
 
     /// <summary>00:00 giờ Việt Nam (UTC+7, không có giờ mùa hè) của <paramref name="day"/>, dạng UTC cho Npgsql.</summary>
     internal static DateTimeOffset StartOfVietnamDay(DateOnly day)

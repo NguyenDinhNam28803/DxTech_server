@@ -46,6 +46,12 @@ public sealed record Error(
     ErrorType Type,
     IReadOnlyDictionary<string, string[]>? FieldErrors = null)
 {
+    /// <summary>
+    /// Chỉ với <see cref="ErrorType.TooManyRequests"/>: bao lâu nữa thì thử lại được ⇒ header <c>Retry-After</c> (giây, làm tròn lên)
+    /// và phần mở rộng <c>retryAfterSeconds</c> của ProblemDetails (PR-25b, review PR #25 mục L3).
+    /// </summary>
+    public TimeSpan? RetryAfter { get; init; }
+
     public static Error Validation(string code, string message, IReadOnlyDictionary<string, string[]>? fieldErrors = null)
         => new(code, message, ErrorType.Validation, fieldErrors);
 
@@ -61,5 +67,6 @@ public sealed record Error(
 
     public static Error Locked(string code, string message) => new(code, message, ErrorType.Locked);
 
-    public static Error TooManyRequests(string code, string message) => new(code, message, ErrorType.TooManyRequests);
+    public static Error TooManyRequests(string code, string message, TimeSpan? retryAfter = null)
+        => new(code, message, ErrorType.TooManyRequests) { RetryAfter = retryAfter };
 }

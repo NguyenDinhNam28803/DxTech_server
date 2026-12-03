@@ -400,6 +400,31 @@ ISO 8601 theo giờ Việt Nam (`2026-12-01 14:05:00`).
 
 Lỗi đầu vào và lỗi vượt giới hạn **không** ghi nhật ký và không tính vào hạn mức.
 
+## C7. PR-25b — sửa theo code review PR #25 (03/12/2026)
+
+Nguồn: `DXTechs-Code-review-PR25-02-12-2026`. Backend Lead chọn **hướng 2** cho lỗi MST: thêm định dạng `.xlsx`.
+
+| Mục review | Đã sửa | Ghi chú / trade-off |
+|---|---|---|
+| **M2** MST mất số 0 khi mở CSV bằng Excel | Hai endpoint xuất nhận thêm `format=csv` (mặc định) hoặc `format=xlsx`. Trong XLSX, mọi ô văn bản là `inlineStr` nên Excel không tự đổi sang số. Tiền là ô số `#,##0`, ngày là ô ngày (giờ Việt Nam). Dòng tiêu đề in đậm, cố định khi cuộn | CSV giữ nguyên để tương thích ngược và cho công cụ đọc tự động. Trong XLSX, văn bản không bao giờ thành công thức, nên **không** thêm `'` như CSV (đồng thời hết luôn N4 khi dùng XLSX) |
+| — cách ghi XLSX | **Không dùng Open XML SDK trong server.** Server tự ghi gói OOXML tối thiểu (6 phần) bằng `ZipArchive` chế độ Create và `XmlWriter`, đều có sẵn trong .NET | SDK cần đọc lại gói khi thêm phần, nên gói phải mở chế độ đọc-ghi. Khi đó `ZipArchive` giữ toàn bộ trang tính trong RAM. Đo cùng phương pháp (`GC.GetTotalMemory(true)`, 50.000 dòng × 22 cột): **SDK giữ 96,4 MB mỗi lượt xuất, cách tự ghi giữ 0,3 MB**. SDK `DocumentFormat.OpenXml` 3.5.1 (Microsoft) chỉ là phụ thuộc của **test**, dùng `OpenXmlValidator` để kiểm lược đồ. Đã đối chiếu thêm bằng openpyxl và LibreOffice: MST là chuỗi, ngày và tiền đúng kiểu |
+| — luồng ghi | XLSX ghi vào file tạm (`DeleteOnClose`) rồi chép **bất đồng bộ** sang response | Zip chỉ hoàn chỉnh khi có mục lục ở cuối, và Kestrel cấm ghi đồng bộ. Lỗi giữa chừng thì **không byte nào được gửi**, client nhận 500 ProblemDetails thay vì một file hỏng. Đánh đổi: file tạm trên đĩa, cỡ vài MB cho 50.000 dòng |
+| **M1** CORS | `WithExposedHeaders("Location", "X-Total-Count", "Content-Disposition", "Retry-After")` | Endpoint vẫn yêu cầu quyền admin; expose chỉ cho phép JS của origin hợp lệ **đọc** header. Có test CORS riêng |
+| **L1** ngày biên trả 500 | `from`/`to` ngoài khoảng 2020-01-01 … 2100-12-31 trả 400 `sales.bad_range` | Áp dụng cho cả danh sách và file xuất (bộ lọc dùng chung) |
+| **L3** thiếu `Retry-After` | 429 kèm header `Retry-After` (giây) và trường `retryAfterSeconds` | Thời điểm thử lại = lần xuất thứ *N* (N = hạn mức), tính từ mới nhất, cộng 1 giờ. Hợp đồng `IAdminAudit.CountSinceAsync` đổi thành `RecentAsync(…, take)`: một truy vấn lấy tối đa N mốc thời gian |
+| **N1** trạng thái tiếng Anh | Nhãn giống web: trạng thái đơn theo `format.ts`, vai trò và trạng thái tài khoản theo `CustomersPanel.vue` | Kế toán lọc file bằng đúng chữ đang thấy trên màn hình |
+| **N2** cỡ trang S6 đọc thẳng `IConfiguration` | Thêm `AdminPaymentsOptions` (`Payments:UnresolvedPageSize`, khoảng 1–1000) với `ValidateOnStart`. `SalesOptions` thêm `[Range]` cho `MaxExportRows` (1–1.000.000) và `ExportsPerAdminPerHour` (1–1000) | Cấu hình sai thì API **không khởi động**, thay vì mọi request trả 500 |
+| **N3** danh sách khách tải cả entity `User` | `UserDirectory` chiếu đúng 9 cột hiển thị, không nạp `password_hash` | |
+| **L2** index theo `created_at` | **Chưa làm**, dời sang Phase 5 | Cần migration. Hiện mới có vài trăm dòng nhật ký nên chưa cần |
+| **N5** `rowCount` gần đúng | Giữ nguyên (chấp nhận) | |
+
+**Mã lỗi thêm ở PR-25b:** 400 `sales.bad_format` (field `format`: `csv | xlsx`). `sales.bad_range` nay bao cả trường hợp ngày ngoài khoảng.
+
+**Test:**
+- Unit: 317 (thêm 19 cho `XlsxWriter`).
+- Integration: 366 (thêm 11).
+- 12 chỗ cố ý làm hỏng: 11 chỗ bị test bắt. Chỗ còn lại là điều kiện thừa (`XmlConvert.IsXmlChar` vốn đã loại nửa cặp surrogate), nên đã xoá điều kiện đó.
+
 ---
 
 # Phần D — PR-26: Mã giảm giá

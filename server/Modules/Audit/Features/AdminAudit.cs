@@ -15,11 +15,16 @@ internal sealed class AdminAudit(AppDbContext db, IHttpContextAccessor http, Tim
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public Task<int> CountSinceAsync(Guid actorId, IReadOnlyCollection<string> actions, DateTimeOffset since, CancellationToken ct)
+    public async Task<IReadOnlyList<DateTimeOffset>> RecentAsync(
+        Guid actorId, IReadOnlyCollection<string> actions, DateTimeOffset since, int take, CancellationToken ct)
     {
         string[] list = actions.ToArray();
-        return db.Set<AdminAction>().AsNoTracking()
-            .CountAsync(a => a.ActorId == actorId && list.Contains(a.Action) && a.CreatedAt >= since, ct);
+        return await db.Set<AdminAction>().AsNoTracking()
+            .Where(a => a.ActorId == actorId && list.Contains(a.Action) && a.CreatedAt >= since)
+            .OrderByDescending(a => a.CreatedAt)
+            .Take(take)
+            .Select(a => a.CreatedAt)
+            .ToListAsync(ct);
     }
 
     public void Record(Guid? actorId, string action, string entityType, string entityId,

@@ -93,7 +93,9 @@ builder.Services.AddOptions<CorsOptions>()
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
             .AllowAnyHeader()
             .AllowCredentials()
-            .WithExposedHeaders("Location")
+            // Web khác origin chỉ đọc được header liệt kê ở đây (chuẩn Fetch). PR-25b (review PR #25 mục M1): tổng khoản lệch,
+            // tên file xuất, thời gian chờ khi hết hạn mức xuất.
+            .WithExposedHeaders("Location", "X-Total-Count", "Content-Disposition", "Retry-After")
             .SetPreflightMaxAge(ApiCorsOptions.PreflightMaxAge)));
 
 // "ready" = API chạy VÀ kết nối được PostgreSQL. CI dùng endpoint này để quyết định deploy thành công.

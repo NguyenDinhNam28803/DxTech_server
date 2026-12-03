@@ -22,7 +22,8 @@ public static class SalesModule
 
     public static IServiceCollection AddSalesModule(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<SalesOptions>().Bind(configuration.GetSection(SalesOptions.SectionName));
+        services.AddOptions<SalesOptions>().Bind(configuration.GetSection(SalesOptions.SectionName))
+            .ValidateDataAnnotations().ValidateOnStart(); // PR-25b: hạn mức xuất ≤ 0 ⇒ chặn ngay khi khởi động
 
         // Constructor internal (nhận interface của module khác) ⇒ đăng ký tường minh như Identity.
         services.AddScoped(sp => new QuoteCartHandler(

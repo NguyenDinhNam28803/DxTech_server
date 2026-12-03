@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace server.Shared.Csv;
+namespace server.Shared.Export;
 
 /// <summary>
 /// Ghi CSV chuẩn RFC 4180 (dấu phẩy, CRLF) theo luồng, an toàn khi mở bằng Excel (PR-25, thiết kế mục C3):
@@ -16,7 +16,7 @@ namespace server.Shared.Csv;
 /// ghi bằng <c>WriteAsync</c>: Kestrel cấm ghi đồng bộ vào <c>Response.Body</c>, mà <c>StreamWriter.Write</c> tự flush
 /// ĐỒNG BỘ khi bộ đệm đầy ⇒ file lớn sẽ hỏng giữa chừng.
 /// </summary>
-public sealed class CsvWriter : IAsyncDisposable
+public sealed class CsvWriter : ITableWriter
 {
     public static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
@@ -84,6 +84,17 @@ public sealed class CsvWriter : IAsyncDisposable
     }
 
     public Task FlushAsync() => _writer.FlushAsync();
+
+    ITableWriter ITableWriter.Text(string? value) => Text(value);
+
+    ITableWriter ITableWriter.Number(long? value) => Number(value);
+
+    ITableWriter ITableWriter.Time(DateTimeOffset? value) => Time(value);
+
+    Task ITableWriter.HeaderAsync(IReadOnlyList<string> titles) => RowAsync([.. titles]);
+
+    /// <summary>CSV ghi theo luồng nên "kết thúc" chỉ là đẩy nốt bộ đệm.</summary>
+    public Task CompleteAsync() => _writer.FlushAsync();
 
     public async ValueTask DisposeAsync()
     {

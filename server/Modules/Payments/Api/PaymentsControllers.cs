@@ -58,16 +58,9 @@ public sealed record UnresolvedPayment(
 [ApiController]
 [Authorize(Policy = Policies.Admin)]
 [Route("api/admin/payments")]
-public sealed class AdminPaymentsController(AppDbContext db, ResolvePaymentHandler resolve, IConfiguration configuration) : ControllerBase
+public sealed class AdminPaymentsController(
+    AppDbContext db, ResolvePaymentHandler resolve, Microsoft.Extensions.Options.IOptions<AdminPaymentsOptions> options) : ControllerBase
 {
-    /// <summary>
-    /// Số khoản lệch tối đa trả về một lần (cũ nhất trước — xử lý theo thứ tự đến). Cấu hình <c>Payments:UnresolvedPageSize</c>
-    /// (test đặt nhỏ để không phải tạo 200 khoản lệch trong DB dùng chung).
-    /// </summary>
-    public const int DefaultUnresolvedPageSize = 200;
-
-    private int UnresolvedPageSize => Math.Clamp(configuration.GetValue("Payments:UnresolvedPageSize", DefaultUnresolvedPageSize), 1, 1000);
-
     /// <summary>Ghi nhận đã xử lý khoản lệch (ghi chú bắt buộc). 409 nếu đã có người xử lý trước.</summary>
     [HttpPost("{id:guid}/resolve")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -79,7 +72,7 @@ public sealed class AdminPaymentsController(AppDbContext db, ResolvePaymentHandl
 
     /// <summary>
     /// Khoản tiền lệch chưa xử lý (thiếu/thừa tiền, không mã đơn, mã lạ, đơn không nhận tiền, đến muộn hết key), cũ nhất trước,
-    /// tối đa <see cref="DefaultUnresolvedPageSize"/> dòng; header <c>X-Total-Count</c> = tổng số chưa xử lý.
+    /// tối đa <see cref="AdminPaymentsOptions.UnresolvedPageSize"/> dòng (mặc định 200); header <c>X-Total-Count</c> = tổng số chưa xử lý.
     /// </summary>
     [HttpGet("unresolved")]
     [ProducesResponseType(typeof(IReadOnlyList<UnresolvedPayment>), StatusCodes.Status200OK)]
@@ -90,7 +83,7 @@ public sealed class AdminPaymentsController(AppDbContext db, ResolvePaymentHandl
         IQueryable<Payment> q = db.Set<Payment>().AsNoTracking()
             .Where(p => p.MatchStatus != PaymentMatchStatus.Matched && p.ResolvedAt == null);
         Response.Headers["X-Total-Count"] = (await q.CountAsync(ct)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var rows = await q.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id).Take(UnresolvedPageSize).ToListAsync(ct);
+        var rows = await q.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id).Take(options.Value.UnresolvedPageSize).ToListAsync(ct);
         return Ok(rows.Select(p => new UnresolvedPayment(
             p.Id, SnakeCaseEnumConverter<PaymentProvider>.ToProvider(p.Provider), p.ProviderTxnId, p.BankReference, p.TransferContent,
             p.AmountVnd, SnakeCaseEnumConverter<PaymentMatchStatus>.ToProvider(p.MatchStatus), p.OrderId, p.PaidAt, p.CreatedAt)).ToList());
