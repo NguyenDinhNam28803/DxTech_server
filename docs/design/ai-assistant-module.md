@@ -1,0 +1,415 @@
+# Thiết kế module `Assistant` — AI tư vấn sản phẩm
+
+- **Ngày:** 03/12/2026 · **Bước:** AI-0a · **Trạng thái:** **đã duyệt** 03/12 (B22) — bắt buộc đăng nhập, trần 10 USD/ngày,
+  đóng hội thoại khi đổi prompt, thêm `ICatalogSearch` + `IOrderLookup`
+- **Quyết định nền:** `docs/adr/016-ai-assistant.md`. Tài liệu này là phần "làm thế nào"; lý do nằm ở ADR.
+- **Phạm vi:** AI-0c (schema), AI-1a (vòng lặp + tool catalog), AI-1b (SSE + Nginx + widget), AI-2 (tra đơn, chuyển người
+  thật). Bộ eval (AI-0b) có tài liệu riêng.
+
+---
+
+## 1. Bức tranh tổng thể
+
+```
+Widget (Vue, PR-C8)
+  │ POST /api/assistant/chat  {conversationId?, message}   ← fetch + ReadableStream
+  ▼
+AssistantController ── kiểm tra: cờ bật, role, rate limit, độ dài, trần chi phí ngày
+  │
+ChatService ── 1. khoá hội thoại (busy_until)  2. lưu tin khách  3. dựng request từ lịch sử
+  │
+  ├─ ToolLoop (≤ 5 vòng) ──► ILlmClient.StreamAsync ──► Messages API (stream)
+  │      │   delta chữ ─────────────────────────────► SSE `delta`
+  │      │   bắt đầu tool_use ─────────────────────► SSE `status`
+  │      └─ chạy tool song song ─► ToolRegistry ─► Contracts (Catalog / Inventory / Sales)
+  │                                     └─ thẻ sản phẩm từ kết quả tool ──► SSE `card`
+  │
+  └─ lưu từng vòng (assistant + tool_result) trong 1 transaction · cộng usage_daily · SSE `done`
+```
+
+Cấu trúc thư mục, theo mẫu các module hiện có:
+
+```
+server/Modules/Assistant/
+  AssistantModule.cs              đăng ký DI, cấu hình, job, endpoint
+  Api/AssistantController.cs      chat (SSE), status, lịch sử, feedback
+  Api/AdminAssistantController.cs (AI-P) danh sách hội thoại, usage
+  Domain/                         Conversation, Message, ToolCall, Feedback, UsageDaily
+  Features/Chat/                  ChatService, ToolLoop, PromptBuilder, SseWriter
+  Features/Tools/                 IAssistantTool + 6 tool, ToolRegistry, ToolInputValidator
+  Llm/                            ILlmClient, LlmRequest/LlmEvent, AnthropicLlmClient, Pricing
+  Persistence/                    cấu hình EF, AssistantPrivileges (REVOKE), migration
+  Jobs/AssistantRetention.cs      xoá hội thoại > 90 ngày, nhả khoá busy treo
+tests/…/Assistant/                FakeLlmClient + test vòng lặp, quyền DB, kiến trúc
+```
+
+---
+
+## 2. Schema `assistant` (AI-0c)
+
+Quy ước như các schema khác: id `uuid` v7 do ứng dụng sinh (ADR-006), thời gian `timestamptz` UTC, tên snake_case.
+
+### 2.1 `assistant.conversations`
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | uuid PK | |
+| `user_id` | uuid NOT NULL, FK → `identity.users` **ON DELETE CASCADE** | chủ hội thoại (bắt buộc đăng nhập — không lưu IP, không có hội thoại ẩn danh). CASCADE vì hội thoại là dữ liệu cá nhân của chính tài khoản: xoá cứng tài khoản thì hội thoại đi theo |
+| `prompt_version` | text NOT NULL | ghim phiên bản system prompt + bộ tool |
+| `model` | text NOT NULL | model cấu hình lúc tạo |
+| `status` | text NOT NULL | `open` · `closed` (hết lượt / đổi prompt) · `handed_off` |
+| `turn_count` | int NOT NULL DEFAULT 0 | số lượt khách; trần 30 |
+| `busy_until` | timestamptz NULL | khoá một request/hội thoại |
+| `cost_micro_usd` | bigint NOT NULL DEFAULT 0 | cộng dồn, để xem hội thoại đắt |
+| `created_at`, `last_message_at` | timestamptz | |
+
+Index: `(user_id, last_message_at DESC)`,
+`(last_message_at)` cho job xoá.
+
+### 2.2 `assistant.messages` — chỉ thêm
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | uuid PK | |
+| `conversation_id` | uuid FK → conversations ON DELETE CASCADE | |
+| `seq` | int NOT NULL | thứ tự trong hội thoại; UNIQUE (`conversation_id`, `seq`) |
+| `role` | text NOT NULL | `user` · `assistant` |
+| `kind` | text NOT NULL | `text` (tin khách) · `model` (lượt model) · `tool_results` (lượt gửi kết quả tool) |
+| `content` | **json** NOT NULL | mảng content blocks nguyên văn — nguồn duy nhất để dựng lại request |
+| `display_text` | text NULL | chữ hiển thị (tin khách, hoặc nối các khối `text` của model) — cho lịch sử/admin, ≤ 8.000 ký tự |
+| `model` | text NULL | model **thực tế** trả lời (có thể là model fallback) |
+| `stop_reason` | text NULL | `end_turn` · `tool_use` · `max_tokens` · `refusal` … |
+| `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` | int NULL | từ `usage` |
+| `first_token_ms`, `duration_ms` | int NULL | |
+| `created_at` | timestamptz | |
+
+**Vì sao `json` chứ không `jsonb`:** `jsonb` lưu dạng nhị phân, sắp lại khoá và bỏ khoảng trắng; `json` giữ nguyên văn
+bản. Lịch sử gửi lại phải giữ đúng nội dung các khối model đã trả (preserved thinking), nên lưu nguyên văn là lựa chọn an
+toàn. Đổi lại: không index/truy vấn được bên trong `content` — không cần, vì truy vấn dùng các cột riêng.
+
+### 2.3 `assistant.tool_calls` — chỉ thêm
+
+`id`, `conversation_id` (FK CASCADE), `message_id` (FK → lượt model chứa `tool_use`), `tool_use_id` text, `name` text,
+`input` jsonb, `result_summary` jsonb (đã rút gọn, không chứa dữ liệu cá nhân), `is_error` bool, `duration_ms` int,
+`created_at`. Bảng này để **phân tích và chấm eval** (tool nào hay lỗi, model có gọi tool trước khi nêu giá không); nguồn
+dựng request vẫn là `messages.content`.
+
+### 2.4 `assistant.feedback`
+
+`id`, `conversation_id` (FK CASCADE), `message_id` (FK), `rating` smallint CHECK (−1, 1), `reason` text NULL (≤ 500),
+`created_at`. UNIQUE (`message_id`): mỗi câu trả lời một đánh giá; đổi ý = `ON CONFLICT DO UPDATE` (bảng này **được**
+UPDATE).
+
+### 2.5 `assistant.usage_daily`
+
+PK (`day` date theo giờ VN, `model` text). Cột: `requests`, `conversations`, `input_tokens`, `output_tokens`,
+`cache_read_tokens`, `cache_write_tokens` (bigint), `cost_micro_usd` bigint, `refusals`, `errors` int. Cập nhật bằng
+`INSERT … ON CONFLICT (day, model) DO UPDATE SET x = x + EXCLUDED.x` — một câu lệnh, không cần khoá.
+`cost_micro_usd` tính trong code từ bảng giá cấu hình (`Assistant:Pricing:{model}`) — **ước tính**; số thật đối chiếu
+với Console hàng tháng.
+
+### 2.6 Quyền (theo mẫu `AuditPrivileges`, `ContentPrivileges`)
+
+```sql
+REVOKE UPDATE, DELETE, TRUNCATE ON assistant.messages, assistant.tool_calls FROM dxtechs_app;
+REVOKE TRUNCATE ON assistant.conversations, assistant.feedback, assistant.usage_daily FROM dxtechs_app;
+-- conversations: cần UPDATE (busy_until, status, turn_count…) và DELETE (job 90 ngày).
+```
+
+Job xoá chỉ `DELETE FROM assistant.conversations WHERE last_message_at < now() - interval '90 days'`; các bảng con đi
+theo `ON DELETE CASCADE`. Trigger khoá ngoại của PostgreSQL chạy với quyền **chủ bảng**, nên role ứng dụng không cần
+`DELETE` trên `messages`. **Phải kiểm chứng bằng test quyền trong CI (AI-0c)**: (1) `DELETE FROM assistant.messages` bằng
+`dxtechs_app` → lỗi quyền; (2) xoá conversation → messages biến mất.
+
+---
+
+### 2.7 Đã làm ở AI-0c (03/12/2026)
+
+- Migration `Assistant_Initial` + `AssistantPrivileges` + `deploy/postgres/roles.sql` mục **5e** (giống hệt, test so sánh).
+- Job `AssistantRetention` (mỗi ngày, lô 500, `Assistant:RetentionDays` = 90).
+- Đã kiểm chứng trên PostgreSQL thật (script `.github/scripts/test-db-roles.sh`, chạy trong CI): `dxtechs_app` không
+  UPDATE/DELETE được `messages`/`tool_calls`, không DELETE được `feedback`/`usage_daily`; xoá `conversations` vẫn kéo theo
+  cả ba bảng con dù app không có quyền DELETE ở đó — cả sau migration lẫn sau khi chạy lại roles.sql. Thử phá: bỏ mục 5e
+  ⇒ 6 kiểm tra đỏ.
+- Integration test: `content` đọc lại đúng từng byte (thứ tự khoá, khoảng trắng, `\u2014`); CHECK cặp role/kind, mảng
+  JSON, `seq` trùng; job xoá đúng hội thoại quá hạn, giữ hội thoại còn hạn và `usage_daily`.
+- **Việc mở cho AI-1a:** khi Identity ẩn danh hoá tài khoản (trạng thái `disabled` — "đã xoá dữ liệu"), tài khoản không bị
+  xoá cứng nên CASCADE không chạy. Cần xoá hội thoại của tài khoản đó: thêm vào job `AssistantRetention` một bước đọc danh
+  sách tài khoản `disabled` qua contract của Identity (không đọc thẳng `identity.users`).
+
+## 3. API
+
+| Method | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/assistant/status` | công khai | `{enabled, requiresLogin, notice}` — web quyết định hiện widget |
+| POST | `/api/assistant/chat` | theo cờ | body `{conversationId?, message}` → `text/event-stream` |
+| GET | `/api/assistant/conversations/{id}` | chủ hội thoại | lịch sử hiển thị (`display_text` + thẻ), không trả `content` thô |
+| POST | `/api/assistant/messages/{id}/feedback` | chủ hội thoại | `{rating: 1 \| -1, reason?}` |
+| GET | `/api/admin/assistant/conversations` | `admin` | (AI-P) danh sách, lọc 👎, xem từng hội thoại |
+| GET | `/api/admin/assistant/usage` | `admin` | `usage_daily` 30 ngày, so với trần |
+
+Lỗi trước khi mở stream trả JSON như các module khác (ProblemDetails + `code`):
+
+| HTTP | `code` | Khi nào |
+|---|---|---|
+| 404 | — | cờ tắt hoặc role không được phép (giấu tính năng) |
+| 400 | `assistant.message_invalid` | rỗng / > 2.000 ký tự |
+| 404 | `assistant.conversation_not_found` | không phải chủ, hoặc đã xoá |
+| 409 | `assistant.conversation_closed` | hết 30 lượt hoặc đổi `prompt_version` → web mở hội thoại mới |
+| 409 | `assistant.busy` | hội thoại đang có request chạy |
+| 429 | `rate_limited` | kèm `Retry-After` (đã expose qua CORS từ PR-C6) |
+| 503 | `assistant.paused` | vượt trần chi phí ngày |
+
+---
+
+## 4. `ILlmClient`
+
+```csharp
+internal interface ILlmClient
+{
+    IAsyncEnumerable<LlmEvent> StreamAsync(LlmRequest request, CancellationToken ct);
+}
+
+internal sealed record LlmRequest(
+    string Model,
+    string SystemPrompt,                   // phần cố định, gắn cache_control
+    IReadOnlyList<LlmTool> Tools,          // name, description, JSON schema, strict = true
+    IReadOnlyList<StoredTurn> History,     // role + content json nguyên văn từ assistant.messages
+    string Effort,                         // "low" | "medium" … — đặt rõ
+    LlmThinking Thinking,                  // Adaptive | BetweenTools (Sonnet)
+    int MaxTokens,
+    bool UseServerFallback);               // false với hạng Haiku
+
+internal abstract record LlmEvent;
+internal sealed record TextDelta(string Text) : LlmEvent;
+internal sealed record ToolUseStarted(string ToolUseId, string Name) : LlmEvent;
+internal sealed record TurnCompleted(
+    string RawContentJson,                 // mảng content blocks nguyên văn → lưu thẳng vào messages.content
+    string StopReason, string Model, LlmUsage Usage, int FirstTokenMs) : LlmEvent;
+```
+
+- `AnthropicLlmClient` dùng `client.Messages.CreateStreaming(...)`, đọc sự kiện bằng `TryPickContentBlockStart` /
+  `TryPickContentBlockDelta` / `TryPickStop`; gom message cuối và tuần tự hoá **nguyên văn** các khối.
+- Điểm rủi ro cần spike đầu AI-1a: SDK C# không cho dùng thẳng khối response làm khối request, nên phải tự chuyển. Cách
+  an toàn nhất là giữ JSON gốc của từng khối và gửi lại đúng như vậy. Kiểm bằng bài tự kiểm 3 request (preserved thinking)
+  với `prefix_mismatch_behavior` đặt rõ, trên đúng model cấu hình.
+- `FakeLlmClient` trong test: nhận kịch bản (danh sách lượt: chữ, tool_use, stop_reason) và ghi lại các request nhận được
+  — test khẳng định lịch sử gửi đi **là tiền tố** của lịch sử lần trước (append-only), không tốn tiền.
+
+---
+
+## 5. Vòng lặp tool
+
+```
+ChatAsync(conversation, userMessage, sse, ct):
+  claim busy_until (UPDATE … WHERE busy_until IS NULL OR busy_until < now() RETURNING) — không được → 409 assistant.busy
+  INSERT message(user, text)                       -- tin khách lưu trước: lỗi về sau vẫn còn dấu vết
+  history ← SELECT content FROM messages ORDER BY seq
+  for round in 1..5:
+      events ← llm.StreamAsync(request(history), ct)
+      relay TextDelta → sse.delta ; ToolUseStarted → sse.status(nhãn tiếng Việt của tool)
+      turn ← TurnCompleted
+      switch turn.StopReason:
+        "refusal"    → lưu lượt; sse.delta(câu mặc định); sse.handoffSuggested; break
+        "max_tokens" → lưu lượt; sse.notice("Câu trả lời bị cắt"); log cảnh báo; break
+        "tool_use"   → results ← chạy song song các tool_use (mỗi tool một scope DI + timeout 5 giây)
+                       BEGIN; INSERT message(assistant, model, turn.content); INSERT message(user, tool_results);
+                              INSERT tool_calls…; COMMIT
+                       sse.card cho mỗi sản phẩm trong kết quả; history += 2 lượt; continue
+        default      → lưu lượt; break
+  nếu hết 5 vòng mà model vẫn muốn gọi tool: KHÔNG lưu lượt tool_use dở (lịch sử phải hợp lệ),
+      sse.delta("Mình chưa tìm được câu trả lời chắc chắn…") + gợi ý gặp nhân viên
+  cộng usage_daily, conversations.cost/turn_count; nhả busy_until; sse.done
+```
+
+Các quy tắc đi kèm:
+
+- **Khách đóng tab giữa chừng** (`ct` bị huỷ): huỷ luôn request tới model (đỡ tiền), **không** lưu lượt đang dở. Lượt đã
+  `COMMIT` ở vòng trước vẫn hợp lệ vì luôn lưu theo cặp `tool_use` + `tool_result`. Tin khách đã lưu mà chưa có trả lời là
+  hợp lệ: lượt sau là hai tin `user` liên tiếp, API ghép lại.
+- **Tool lỗi** → `tool_result` có `is_error: true`, nội dung một câu tiếng Việt ("Không tìm thấy sản phẩm có slug này").
+  Ngoại lệ không lường trước được log kèm `tool_use_id`, model chỉ nhận "Lỗi hệ thống khi tra cứu".
+- **`busy_until`** = now + 2 phút; job dọn nhả khoá treo nếu process chết giữa chừng.
+- **Thời gian tối đa** một request: 90 giây (dưới `proxy_read_timeout` 120 giây của Nginx).
+
+---
+
+## 6. Tool
+
+Mô tả tool viết tiếng Anh ngắn gọn (model đọc), tham số có giới hạn rõ. Tất cả `strict: true`. Server kiểm tra lại mọi
+giới hạn bằng `ToolInputValidator` trước khi chạy.
+
+| Tool | Tham số | Trả về (rút gọn) | Nguồn |
+|---|---|---|---|
+| `search_products` | `query` (1–100 ký tự), `category_slug?`, `max_price_vnd?` (≥ 0), `platform?` (enum), `limit` (1–5) | `[{slug, name, brand, short_description, price_from_vnd, in_stock}]` | `ICatalogSearch` (mới) |
+| `get_product` | `slug` | sản phẩm + `variants[{variant_id, name, term_months, seats, license_type, price_vnd, compare_at_price_vnd, in_stock}]` | `ICatalogSearch` + `IStockQuery` |
+| `compare_variants` | `variant_ids` (2–4 uuid) | các gói đặt cạnh nhau: giá, thời hạn, số người dùng, giá/tháng (server tính) | `IVariantPricing` + `ICatalogSearch` |
+| `check_stock` | `variant_ids` (1–5) | `{variant_id: "in_stock" \| "low" \| "out_of_stock"}` | `IStockQuery` (`cap` = 5, không lộ số thật) |
+| `get_my_orders` (AI-2) | `limit` (1–5) | `[{order_code, status, created_at, items[{product_name, variant_name}]}]`  | `IOrderLookup` (mới), `userId` từ JWT |
+| `handoff_to_human` (AI-2) | `summary` (≤ 500 ký tự, nhu cầu khách do model tóm tắt) | `{ok: true}` | không ghi DB — server phát SSE `handoff` |
+
+Lưu ý:
+
+- **Cả 6 tool khai báo từ lượt đầu của mọi hội thoại** (ADR-016 §5). Trước khi AI-2 xong, hai tool cuối trả
+  `is_error: "Tính năng chưa mở"` — đổi hành vi tool **không** đổi tiền tố, vì định nghĩa tool vẫn y nguyên. Định nghĩa
+  tool đổi ⇒ tăng `prompt_version`.
+- `in_stock` chỉ có nghĩa với gói giao `license_key`; gói `account`/`manual` luôn `in_stock = true` (khớp logic báo giá).
+- Giá trả về là **số nguyên VND**. Model được dặn viết giá theo dạng `1.090.000 ₫`; eval so mọi số tiền trong chữ với
+  giá đã xuất hiện trong kết quả tool của hội thoại.
+- `handoff_to_human`: widget mở form liên hệ có sẵn của Content (`LeadKind.Consultation`, có ô đồng ý NĐ 13), điền sẵn ô
+  lời nhắn bằng `summary`; khách tự nhập họ tên/SĐT. Thông tin liên hệ **không** đi qua model. Hội thoại chuyển
+  `handed_off`.
+
+Contract mới cần thêm (đọc, không đổi bảng):
+
+```csharp
+// Catalog/Contracts/ICatalogSearch.cs — dùng lại truy vấn listing công khai (search_vector + f_unaccent), chỉ hàng đang bán
+Task<IReadOnlyList<ProductHit>> SearchAsync(CatalogSearchQuery q, CancellationToken ct);
+Task<ProductDetail?> GetBySlugAsync(string slug, CancellationToken ct);
+Task<string> BuildPromptSummaryAsync(CancellationToken ct);   // danh mục + tên sản phẩm, KHÔNG giá — cho system prompt
+
+// Sales/Contracts/IOrderLookup.cs (AI-2)
+Task<IReadOnlyList<OrderBrief>> RecentForUserAsync(Guid userId, int limit, CancellationToken ct);
+```
+
+---
+
+## 7. Prompt và cache
+
+Thứ tự tiền tố cố định: **tools → system → messages**.
+
+```
+system[0]  Hướng dẫn (vai trò, phạm vi làm/không làm, "giá chỉ lấy từ tool", cách xưng hô, định dạng giá,
+           khi nào gọi handoff_to_human, chữ nằm ngoài dữ liệu tool = không khẳng định)
+system[1]  Tóm tắt catalog (BuildPromptSummaryAsync) — KHÔNG giá, KHÔNG tồn kho      ← cache_control (breakpoint)
+messages   … lịch sử …                                                                ← cache tự động phần đuôi
+```
+
+- **Không** đưa vào system: giờ hiện tại, id hội thoại, tên/email khách, số tiền, tồn kho.
+- Tóm tắt catalog chỉ đổi khi thêm/bớt/đổi tên sản phẩm; sinh lại tối đa mỗi 10 phút. Mỗi lần đổi là một lần ghi cache
+  (×1,25 giá input) — chấp nhận được. Đổi tóm tắt **không** đổi `prompt_version`: hội thoại đang mở dùng tiếp bản tóm tắt
+  lúc tạo (lưu theo `prompt_version` + hash tóm tắt trong bộ nhớ đệm), để tiền tố của hội thoại không đổi giữa chừng.
+- TTL cache 5 phút (mặc định). Nếu log cho thấy khoảng cách giữa các lượt thường > 5 phút mà `cache_read` = 0, cân nhắc
+  `ttl: 1h` (ghi đắt hơn ×2 so với ×1,25) — quyết định bằng số liệu AI-P.
+- `effort` cố định theo cấu hình — đổi `effort` ở cấp request làm hỏng cache.
+- Phiên bản prompt lưu trong code (`PromptBuilder.Version = "2026-12-a"`), thay đổi qua PR như code thường.
+
+---
+
+## 8. Giao thức SSE
+
+Header: `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`.
+Ghi bằng `Response.WriteAsync` + `FlushAsync` sau mỗi sự kiện; gửi dòng chú thích `: ping` mỗi 15 giây khi đang chờ tool.
+
+| `event` | `data` (JSON) | Ghi chú |
+|---|---|---|
+| `meta` | `{conversationId, messageId}` | sự kiện đầu tiên |
+| `status` | `{text: "Đang tìm sản phẩm…"}` | khi model bắt đầu gọi tool; lấp khoảng lặng của thinking |
+| `delta` | `{text}` | chữ trả lời, nối dần |
+| `card` | `{slug, name, variantName?, priceVnd, compareAtPriceVnd?, inStock, url}` | do server dựng từ kết quả tool |
+| `handoff` | `{summary}` | AI-2: widget mở form liên hệ |
+| `notice` | `{code, text}` | `assistant.truncated`, `assistant.refused` |
+| `done` | `{messageId, stopReason}` | kết thúc bình thường |
+| `error` | `{code, message, retryAfterSeconds?}` | lỗi sau khi stream đã mở (429/5xx từ model, timeout) |
+
+Client (PR-C8): `fetch` + `res.body.getReader()` + `TextDecoder`, tách theo dòng trống; `AbortController` khi đóng
+widget/rời trang. Chữ hiển thị dạng văn bản thuần + xuống dòng; link chỉ dựng từ `card.url` (đường dẫn nội bộ
+`/san-pham/{slug}`) — không render HTML/markdown từ model.
+
+---
+
+## 9. Nginx (block `api.` — ADR-011)
+
+```nginx
+location = /api/assistant/chat {
+    proxy_pass http://api_upstream;      # cùng upstream với location /api/
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_buffering off;                 # không gom response — chữ phải tới khách ngay
+    proxy_cache off;
+    gzip off;                            # gzip cũng gom dữ liệu trước khi nén
+    proxy_read_timeout 120s;             # > 90 giây trần phía server
+    # các proxy_set_header Host / X-Forwarded-* giữ như location /api/
+}
+```
+
+Áp bằng `deploy/vps/ai1b-nginx.py` (mẫu `ct3-nginx.py`: idempotent, dừng nếu cấu hình khác dự kiến, `nginx -t` trước
+reload) + `deploy/vps/tests/test-ai1b-nginx.sh`. Header `X-Accel-Buffering: no` từ server là lớp bảo vệ thứ hai nếu
+location bị thiếu.
+
+---
+
+## 10. Cấu hình
+
+```jsonc
+"Assistant": {
+  "Enabled": false,
+  "AllowedRoles": ["admin", "editor"],     // AI-P; rỗng = mọi tài khoản đã đăng nhập
+                                           // bắt buộc đăng nhập (B22) — không có cấu hình mở cho khách ẩn danh
+  "Model": "",                             // đặt trong .env trên VPS, chọn sau eval (B21)
+  "Effort": "low",
+  "Thinking": "adaptive",                  // "between_tools" chỉ hợp lệ với hạng Sonnet
+  "MaxTokens": 8192,
+  "UseServerFallback": true,               // false nếu model hạng Haiku
+  "MaxToolRounds": 5,
+  "MaxTurnsPerConversation": 30,
+  "MaxMessageChars": 2000,
+  "DailyBudgetUsd": 10,                    // chốt 03/12 (B22); chỉnh khi có B10
+  "RetentionDays": 90,
+  "Pricing": { "<model>": { "InputPerMTok": 0, "OutputPerMTok": 0, "CacheReadPerMTok": 0, "CacheWritePerMTok": 0 } }
+}
+```
+
+Bí mật (`.env` trên VPS, không vào repo): `ANTHROPIC_API_KEY`. Khi khởi động: `Enabled = true`
+mà thiếu key/model/giá → **không** khởi động được (fail fast, giống cấu hình thanh toán).
+
+---
+
+## 11. Quan sát và cảnh báo
+
+Mỗi request một dòng log có cấu trúc (không nội dung tin nhắn): `conversationId`, `model` thực tế, `rounds`, tên tool,
+`input/output/cache_read/cache_write` tokens, `first_token_ms`, `duration_ms`, `stop_reason`, `cost_micro_usd`.
+
+| Cảnh báo | Ngưỡng | Ý nghĩa |
+|---|---|---|
+| `cache_read = 0` ở lượt ≥ 2 | > 20% request trong 1 giờ | tiền tố bị đổi — chi phí ×~10 |
+| Chi phí ngày | ≥ 80% trần | sắp tạm ngưng |
+| `refusal` | > 2% request/ngày | xem lại prompt hoặc nhóm câu hỏi |
+| Model trả lời ≠ model cấu hình | bất kỳ | đang chạy fallback |
+| `first_token_ms` p95 | > 3.000 | vượt ngưỡng mục 3.4 |
+
+---
+
+## 12. Kiểm thử
+
+| Mức | Nội dung | Bước |
+|---|---|---|
+| Quyền DB | `dxtechs_app` không UPDATE/DELETE được `messages`/`tool_calls`; xoá conversation kéo theo con | AI-0c |
+| Kiến trúc | `Assistant` chỉ tham chiếu `*.Contracts` của module khác | AI-0c |
+| Đơn vị | `ToolInputValidator` (biên), tính chi phí, định dạng giá, parser SSE phía client | AI-1a/1b |
+| Vòng lặp (FakeLlmClient) | append-only (request sau có tiền tố = request trước); trần 5 vòng không để lại `tool_use` mồ côi; `refusal`/`max_tokens`; huỷ giữa chừng không lưu lượt dở; tool lỗi → `is_error`; 409 busy | AI-1a |
+| Tích hợp | chat end-to-end với FakeLlmClient qua HTTP thật, đọc SSE; rate limit; trần chi phí | AI-1b |
+| Preserved thinking | bài tự kiểm 3 request trên model thật (tốn vài cent, cần đồng ý chi) | AI-1a |
+| Eval | bộ 100 câu, 3 model × 2 mức effort, chấm bằng code + người | AI-0b, AI-1a |
+| Production | chữ đầu tiên p95 < 3 giây qua Nginx; SSE không bị gom | AI-1b |
+
+---
+
+## 13. Ánh xạ vào các bước
+
+| Bước | Phần của tài liệu này |
+|---|---|
+| AI-0c | §2 schema + quyền, job xoá (§1), test quyền/kiến trúc (§12) |
+| AI-1a | §4 `ILlmClient`, §5 vòng lặp, §6 bốn tool catalog + `ICatalogSearch`, §7 prompt, §10 cấu hình, §11 log |
+| AI-1b | §3 API, §8 SSE, §9 Nginx, widget PR-C8 |
+| AI-2 | `get_my_orders` + `IOrderLookup`, `handoff_to_human` + form lead |
+| AI-P | API admin (§3), cảnh báo (§11), gom 👎 vào eval v2 |
+
+## 14. Đã chốt khi duyệt (03/12/2026, B22)
+
+1. **Bắt buộc đăng nhập** mới dùng được trợ lý — cả giai đoạn thử nội bộ lẫn khi mở cho khách. Đơn giản hoá: bỏ token chủ
+   hội thoại ẩn danh, bỏ cột IP, rate limit và trần lượt theo tài khoản. Widget hiện nút "Đăng nhập để hỏi trợ lý" khi
+   chưa đăng nhập (`GET /api/assistant/status` trả `requiresLogin: true`).
+2. **Trần chi phí 10 USD/ngày**, chỉnh lại khi công ty chốt ngân sách tháng (B10).
+3. **Đóng hội thoại khi đổi prompt** (`prompt_version` khác) — web nhận 409 `assistant.conversation_closed` và mở hội thoại mới.
+4. **Thêm contract đọc** `ICatalogSearch` (Catalog, AI-1a) và `IOrderLookup` (Sales, AI-2).
