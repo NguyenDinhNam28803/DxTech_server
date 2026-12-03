@@ -68,28 +68,29 @@ public sealed class AdminSalesController(
         => this.ToActionResult(await customers.HandleAsync(q, role, new PageRequest(page, pageSize), ct));
 
     /// <summary>
-    /// Tải CSV đơn hàng (mỗi dòng = một dòng hàng), cùng bộ lọc với <c>GET orders</c>. Mỗi lần xuất ghi nhật ký admin.
+    /// Tải file đơn hàng (mỗi dòng = một dòng hàng), cùng bộ lọc với <c>GET orders</c>. <c>format</c> = <c>csv</c> (mặc định) |
+    /// <c>xlsx</c> (Excel: MST giữ số 0 đầu). Mỗi lần xuất ghi nhật ký admin. 429 kèm header <c>Retry-After</c>.
     /// 422 <c>sales.export_too_large</c> khi quá giới hạn dòng; 429 <c>sales.export_rate_limited</c> khi quá số lần/giờ.
     /// </summary>
     [HttpGet("orders/export")]
-    [Produces("text/csv")]
-    [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK, "text/csv")]
+    [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK, "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ExportOrders(
-        [FromQuery] string? status, [FromQuery] string? q, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct = default)
-        => this.ToCsvResult(await exports.OrdersAsync(AdminId, new AdminOrderFilter(status, q, from, to), ct));
+        [FromQuery] string? status, [FromQuery] string? q, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        [FromQuery] string? format, CancellationToken ct = default)
+        => this.ToExportResult(await exports.OrdersAsync(AdminId, new AdminOrderFilter(status, q, from, to), format, ct));
 
-    /// <summary>Tải CSV tài khoản, cùng bộ lọc với <c>GET customers</c>. Cùng hạn mức với xuất đơn.</summary>
+    /// <summary>Tải file tài khoản (<c>format</c> = csv | xlsx), cùng bộ lọc với <c>GET customers</c>. Cùng hạn mức với xuất đơn.</summary>
     [HttpGet("customers/export")]
-    [Produces("text/csv")]
-    [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK, "text/csv")]
+    [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK, "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
-    public async Task<IActionResult> ExportCustomers([FromQuery] string? q, [FromQuery] string? role, CancellationToken ct = default)
-        => this.ToCsvResult(await exports.CustomersAsync(AdminId, q, role, ct));
+    public async Task<IActionResult> ExportCustomers(
+        [FromQuery] string? q, [FromQuery] string? role, [FromQuery] string? format, CancellationToken ct = default)
+        => this.ToExportResult(await exports.CustomersAsync(AdminId, q, role, format, ct));
 
     private Guid AdminId => CurrentUser.IdOf(User) ?? throw new InvalidOperationException("Thiếu claim sub sau [Authorize].");
 }

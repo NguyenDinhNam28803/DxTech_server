@@ -8,14 +8,15 @@ using server.Modules.Audit.Contracts;
 using server.Modules.Identity.Contracts;
 using server.Modules.Sales.Domain;
 using server.Modules.Sales.Features.Orders;
-using server.Shared.Csv;
+using server.Shared.Export;
 using server.Shared.Paging;
 using server.Shared.Results;
 
 namespace server.Modules.Sales.Features.Admin;
 
 /// <summary>
-/// Xuất CSV đơn hàng / khách hàng cho admin (PR-25, thiết kế mục C). Mọi kiểm tra chạy TRƯỚC khi gửi byte đầu tiên:
+/// Xuất đơn hàng / khách hàng cho admin dạng CSV hoặc XLSX (PR-25, PR-25b — thiết kế mục C, C7). Mọi kiểm tra chạy TRƯỚC khi
+/// gửi byte đầu tiên:
 /// <list type="number">
 /// <item>Khoá advisory theo admin (2 request song song của cùng admin xếp hàng ⇒ không cùng lọt qua lần thứ 10).</item>
 /// <item>Hạn mức <see cref="SalesOptions.ExportsPerAdminPerHour"/> đếm trên nhật ký admin ⇒ 429.</item>
@@ -58,9 +59,38 @@ public sealed class AdminExportHandler
         "Ngày đăng ký", "Đăng nhập gần nhất", "Số đơn đã trả", "Tổng chi (VND)", "Đơn gần nhất",
     ];
 
-    /// <summary>Mỗi dòng = một dòng hàng (đơn nhiều gói ⇒ nhiều dòng, lặp thông tin đơn). Thông tin hoá đơn là ảnh chụp lúc đặt.</summary>
-    public async Task<Result<CsvFile>> OrdersAsync(Guid adminId, AdminOrderFilter filter, CancellationToken ct)
+    /// <summary>
+    /// Nhãn trạng thái đơn — giống web (<c>src/admin/format.ts</c>) để kế toán lọc file bằng đúng chữ đang thấy trên màn hình
+    /// (review PR #25 mục N1).
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<OrderStatus, string> StatusLabels = new Dictionary<OrderStatus, string>
     {
+        [OrderStatus.PendingPayment] = "Chờ thanh toán",
+        [OrderStatus.Paid] = "Đã nhận tiền, chờ giao",
+        [OrderStatus.Fulfilled] = "Đã giao",
+        [OrderStatus.Cancelled] = "Đã huỷ",
+        [OrderStatus.Refunded] = "Đã hoàn tiền",
+    };
+
+    /// <summary>Nhãn vai trò / trạng thái tài khoản — giống trang Khách hàng (<c>CustomersPanel.vue</c>).</summary>
+    internal static readonly IReadOnlyDictionary<string, string> RoleLabels = new Dictionary<string, string>
+    {
+        ["customer"] = "Khách hàng", ["editor"] = "Biên tập", ["admin"] = "Admin",
+    };
+
+    internal static readonly IReadOnlyDictionary<string, string> AccountStatusLabels = new Dictionary<string, string>
+    {
+        ["active"] = "Hoạt động", ["locked"] = "Đã khoá", ["disabled"] = "Đã xoá dữ liệu",
+    };
+
+    /// <summary>Mỗi dòng = một dòng hàng (đơn nhiều gói ⇒ nhiều dòng, lặp thông tin đơn). Thông tin hoá đơn là ảnh chụp lúc đặt.</summary>
+    public async Task<Result<ExportFile>> OrdersAsync(Guid adminId, AdminOrderFilter filter, string? format, CancellationToken ct)
+    {
+        if (!ExportFormats.TryParse(format, out ExportFormat fmt))
+        {
+            return BadFormat();
+        }
+
         Result<IQueryable<Order>> filtered = AdminOrdersHandler.Filter(_db.Set<Order>().AsNoTracking(), filter);
         if (filtered.IsFailure)
         {
@@ -69,7 +99,7 @@ public sealed class AdminExportHandler
 
         IQueryable<Order> orders = filtered.Value;
         Result<long> rows = await GuardAsync(adminId, async () => Result.Success(await orders.SelectMany(o => o.Items).LongCountAsync(ct)),
-            AuditActions.ExportOrders, "orders", new { filter.Status, filter.Q, filter.From, filter.To }, ct);
+            AuditActions.ExportOrders, "orders", new { filter.Status, filter.Q, filter.From, filter.To, format = fmt.Extension() }, ct);
         if (rows.IsFailure)
         {
             return rows.Error;
@@ -86,13 +116,13 @@ public sealed class AdminExportHandler
                         o.SubtotalVnd, o.DiscountVnd, o.TotalVnd,
                     };
 
-        return new CsvFile(FileName("don-hang"), async (csv, token) =>
+        return new ExportFile(BaseName("don-hang"), "Đơn hàng", fmt, async (csv, token) =>
         {
-            await csv.RowAsync(OrderHeader);
+            await csv.HeaderAsync(OrderHeader);
             await foreach (var l in lines.AsAsyncEnumerable().WithCancellation(token))
             {
                 Vat vat = Vat.Parse(l.VatInfo);
-                await csv.Text(l.Code).Text(SnakeCaseEnumConverter<OrderStatus>.ToProvider(l.Status))
+                await csv.Text(l.Code).Text(StatusLabels[l.Status])
                     .Time(l.CreatedAt).Time(l.PaidAt).Time(l.FulfilledAt).Time(l.CancelledAt).Time(l.RefundedAt)
                     .Text(l.CustomerEmail).Text(l.CustomerName)
                     .Text(vat.CompanyName).Text(vat.TaxCode).Text(vat.Address).Text(vat.Email)
@@ -105,21 +135,26 @@ public sealed class AdminExportHandler
     }
 
     /// <summary>Mỗi dòng = một tài khoản, cùng bộ lọc và thứ tự với trang Khách hàng.</summary>
-    public async Task<Result<CsvFile>> CustomersAsync(Guid adminId, string? query, string? role, CancellationToken ct)
+    public async Task<Result<ExportFile>> CustomersAsync(Guid adminId, string? query, string? role, string? format, CancellationToken ct)
     {
+        if (!ExportFormats.TryParse(format, out ExportFormat fmt))
+        {
+            return BadFormat();
+        }
+
         // Trang 1 cỡ 1: vừa kiểm tra role (400 identity.bad_role) vừa lấy tổng số dòng bằng đúng bộ lọc của trang danh sách.
         Result<long> rows = await GuardAsync(adminId, async () =>
             {
                 Result<PagedResult<UserDirectoryEntry>> probe = await _users.ListAsync(query, role, new PageRequest(1, 1), ct);
                 return probe.IsFailure ? probe.Error : Result.Success(probe.Value.Total);
             },
-            AuditActions.ExportCustomers, "customers", new { q = query, role }, ct);
+            AuditActions.ExportCustomers, "customers", new { q = query, role, format = fmt.Extension() }, ct);
         if (rows.IsFailure)
         {
             return rows.Error;
         }
 
-        return new CsvFile(FileName("khach-hang"), async (csv, token) =>
+        return new ExportFile(BaseName("khach-hang"), "Khách hàng", fmt, async (csv, token) =>
         {
             // Số liệu mua hàng của MỌI người đã từng đặt đơn: một truy vấn gom nhóm (số người mua ≪ số đơn), rồi ghép
             // trong bộ nhớ khi đọc tài khoản theo luồng — mỗi module chỉ đọc bảng của mình (ADR-001).
@@ -135,11 +170,11 @@ public sealed class AdminExportHandler
                     .ToListAsync(token))
                 .ToDictionary(x => x.UserId, x => (x.Paid, x.Spent, x.Last));
 
-            await csv.RowAsync(CustomerHeader);
+            await csv.HeaderAsync(CustomerHeader);
             await foreach (UserDirectoryEntry u in _users.StreamAsync(query, role, token))
             {
                 bool has = stats.TryGetValue(u.Id, out var s);
-                await csv.Text(u.Email).Text(u.FullName).Text(u.Role).Text(u.Status).Text(u.CompanyName).Text(u.TaxCode)
+                await csv.Text(u.Email).Text(u.FullName).Text(RoleLabels.GetValueOrDefault(u.Role, u.Role)).Text(AccountStatusLabels.GetValueOrDefault(u.Status, u.Status)).Text(u.CompanyName).Text(u.TaxCode)
                     .Time(u.CreatedAt).Time(u.LastLoginAt)
                     .Number(has ? s.Paid : 0).Number(has ? s.Spent : 0).Time(has ? s.Last : (DateTimeOffset?)null)
                     .EndRowAsync();
@@ -156,11 +191,15 @@ public sealed class AdminExportHandler
         await _db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext('sales.export'), hashtext({key}))", ct);
 
         DateTimeOffset now = _time.GetUtcNow();
-        int recent = await _audit.CountSinceAsync(adminId, ExportActions, now.AddHours(-1), ct);
-        if (recent >= _options.ExportsPerAdminPerHour)
+        int limit = _options.ExportsPerAdminPerHour;
+        IReadOnlyList<DateTimeOffset> recent = await _audit.RecentAsync(adminId, ExportActions, now.AddHours(-1), limit, ct);
+        if (recent.Count >= limit)
         {
+            // Lần xuất thứ `limit` tính từ mới nhất rơi ra khỏi cửa sổ 1 giờ ⇒ còn limit − 1 lần ⇒ được xuất tiếp.
+            TimeSpan wait = recent[limit - 1].AddHours(1) - now;
+            int minutes = Math.Max(1, (int)Math.Ceiling(wait.TotalMinutes));
             return Error.TooManyRequests("sales.export_rate_limited",
-                $"Đã xuất {_options.ExportsPerAdminPerHour} lần trong 1 giờ qua — thử lại sau.");
+                $"Đã xuất {limit} lần trong 1 giờ qua — thử lại sau khoảng {minutes} phút.", wait);
         }
 
         Result<long> rows = await countRows();
@@ -181,8 +220,11 @@ public sealed class AdminExportHandler
         return rows.Value;
     }
 
-    private string FileName(string kind)
-        => string.Create(CultureInfo.InvariantCulture, $"dxtechs-{kind}-{_time.GetUtcNow().ToOffset(CsvWriter.VietnamOffset):yyyy-MM-dd-HHmm}.csv");
+    private string BaseName(string kind)
+        => string.Create(CultureInfo.InvariantCulture, $"dxtechs-{kind}-{_time.GetUtcNow().ToOffset(CsvWriter.VietnamOffset):yyyy-MM-dd-HHmm}");
+
+    private static Error BadFormat() => Error.Validation("sales.bad_format", "Định dạng file không hợp lệ.",
+        new Dictionary<string, string[]> { ["format"] = ["csv | xlsx"] });
 
     /// <summary>Ảnh chụp thông tin hoá đơn trên đơn (<c>Order.VatInfo</c>: {companyName, taxCode, address, email}).</summary>
     private readonly record struct Vat(string? CompanyName, string? TaxCode, string? Address, string? Email)

@@ -3,6 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+using DocumentFormat.OpenXml.Validation;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +21,7 @@ namespace server.IntegrationTests.Phase4;
 /// <summary>
 /// PR-25: xuất CSV đơn hàng / khách hàng qua HTTP như web gọi, trên PostgreSQL thật — bộ lọc giống trang danh sách,
 /// không lộ key, chống chèn công thức, nhật ký, giới hạn dòng, hạn mức theo admin. Kèm S6 (khoản lệch tối đa 200 dòng).
+/// PR-25b: định dạng XLSX (MST giữ số 0 đầu), nhãn trạng thái tiếng Việt, ngày biên ⇒ 400, <c>Retry-After</c>, cấu hình sai ⇒ không khởi động.
 /// </summary>
 public class AdminExportApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncLifetime
 {
@@ -69,13 +73,14 @@ public class AdminExportApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             data.Select(r => r[0]).Distinct().Order());
 
         string paidCode = paid.GetProperty("code").GetString()!;
-        Assert.Equal(["paid", "paid"], data.Where(r => r[0] == paidCode).Select(r => r[1])); // key đã giao, gói giao tay còn chờ
+        // Nhãn giống web (review N1). Key đã giao, gói giao tay còn chờ ⇒ đơn vẫn "đã nhận tiền, chờ giao".
+        Assert.Equal(["Đã nhận tiền, chờ giao", "Đã nhận tiền, chờ giao"], data.Where(r => r[0] == paidCode).Select(r => r[1]));
         string[] line = data.Single(r => r[0] == paidCode && r[15].StartsWith(ManualSku, StringComparison.OrdinalIgnoreCase));
         Assert.Equal("Công ty TNHH \"Bản Quyền\", Chi nhánh 1", line[9]); // dấu phẩy + ngoặc kép đọc lại đúng
         Assert.Equal("0312345678", line[10]);
         Assert.Equal(["100000", "2", "200000", "450000", "0", "450000"], line[16..22]);
         Assert.Matches(@"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$", line[2]);
-        Assert.Equal("pending_payment", data.Single(r => r[0] == pending.GetProperty("code").GetString())[1]);
+        Assert.Equal("Chờ thanh toán", data.Single(r => r[0] == pending.GetProperty("code").GetString())[1]);
 
         JsonElement audit = await JsonAsync(HttpMethod.Get, $"/api/admin/audit?action=export.orders&entityType=export&actorId={admin.Id}", admin);
         JsonElement mine = audit.GetProperty("items").EnumerateArray().First(a => a.GetProperty("actorId").GetGuid() == admin.Id);
@@ -121,6 +126,85 @@ public class AdminExportApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await AssertProblemAsync(bad, HttpStatusCode.BadRequest, "sales.bad_range");
     }
 
+    [Theory]
+    [InlineData("from=0001-01-01")] // đổi sang UTC lùi về năm 0
+    [InlineData("to=9999-12-31")] // + 1 ngày tràn DateOnly
+    [InlineData("from=2019-12-31")]
+    [InlineData("to=2101-01-01")]
+    public async Task Dates_outside_2020_2100_are_rejected_with_400_not_500(string range)
+    {
+        Account admin = await AccountAsync("admin");
+        await AssertProblemAsync(await SendAsync(HttpMethod.Get, $"/api/admin/orders?{range}", admin), HttpStatusCode.BadRequest, "sales.bad_range");
+        long before = await AuditCountAsync(admin.Id);
+        await AssertProblemAsync(await SendAsync(HttpMethod.Get, $"/api/admin/orders/export?{range}", admin), HttpStatusCode.BadRequest, "sales.bad_range");
+        Assert.Equal(before, await AuditCountAsync(admin.Id));
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/admin/orders?from=2020-01-01&to=2100-12-31", admin)).StatusCode);
+    }
+
+    // ---------- XLSX (PR-25b) ----------
+
+    [Fact]
+    public async Task Xlsx_export_keeps_tax_codes_as_text_and_has_the_same_rows_as_csv()
+    {
+        Account admin = await AccountAsync("admin");
+        string tag = TestDatabase.Word();
+        Account buyer = await AccountAsync(name: $"=HYPERLINK(\"http://evil.test/{tag}\",\"Bấm\")");
+        await SqlAsync($"UPDATE identity.users SET tax_code = '0101234567' WHERE id = '{buyer.Id}'");
+        JsonElement o = await OrderAsync(buyer, [(await VariantAsync(1_250_000, DeliveryType.Manual), 2)],
+            vat: new { companyName = "Công ty " + tag, taxCode = "0312345678001", address = "1 Lê Lợi", email = "kt@cty.test" });
+        await PayAsync(o.GetProperty("code").GetString()!, 2_500_000);
+
+        HttpResponseMessage res = await SendAsync(HttpMethod.Get, $"/api/admin/orders/export?q={Uri.EscapeDataString(tag)}&format=XLSX", admin);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", res.Content.Headers.ContentType!.MediaType);
+        Assert.Matches(@"^""?dxtechs-don-hang-\d{4}-\d{2}-\d{2}-\d{4}\.xlsx""?$", res.Content.Headers.ContentDisposition!.FileName!);
+
+        using (SpreadsheetDocument doc = SpreadsheetDocument.Open(new MemoryStream(await res.Content.ReadAsByteArrayAsync()), false))
+        {
+            Assert.Empty(new OpenXmlValidator().Validate(doc));
+            string[][] rows = Sheet(doc);
+            Assert.Equal(AdminExportsHeader.Order, rows[0]);
+            string[] line = Assert.Single(rows.Skip(1));
+            Assert.Equal("0312345678001", line[10]); // MST 13 số, số 0 đầu còn nguyên — lỗi M2 của bản CSV
+            Assert.Equal("Đã nhận tiền, chờ giao", line[1]);
+            Assert.StartsWith("=HYPERLINK", line[8]); // ô chuỗi, không phải công thức ⇒ không cần thêm '
+            Assert.Equal(["1250000", "2", "2500000"], line[16..19]);
+            Assert.Empty(doc.WorkbookPart!.WorksheetParts.Single().Worksheet.Descendants<CellFormula>());
+
+            // Cùng dữ liệu với CSV: văn bản/số giống hệt; tên khách CSV có thêm ' ; ngày XLSX là số ngày OLE cùng giờ Việt Nam.
+            string[] csv = Csv(await CsvTextAsync($"/api/admin/orders/export?q={Uri.EscapeDataString(tag)}", admin)).Skip(1).Single();
+            int[] same = [0, 1, 7, .. Enumerable.Range(9, 13)];
+            Assert.Equal(same.Select(i => csv[i]), same.Select(i => line[i]));
+            Assert.Equal("'" + line[8], csv[8]);
+            Assert.Equal(csv[2], DateTime.FromOADate(double.Parse(line[2], System.Globalization.CultureInfo.InvariantCulture))
+                .ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        using (SpreadsheetDocument doc = SpreadsheetDocument.Open(new MemoryStream(
+                   await (await SendAsync(HttpMethod.Get, $"/api/admin/customers/export?q={Uri.EscapeDataString(tag)}&format=xlsx", admin)).Content.ReadAsByteArrayAsync()), false))
+        {
+            string[] c = Sheet(doc).Skip(1).Single();
+            Assert.Equal(["Khách hàng", "Hoạt động"], c[2..4]);
+            Assert.Equal("0101234567", c[5]);
+        }
+
+        JsonElement audit = await JsonAsync(HttpMethod.Get, $"/api/admin/audit?action=export.orders&entityType=export&actorId={admin.Id}", admin);
+        Assert.Contains(audit.GetProperty("items").EnumerateArray(),
+            a => a.GetProperty("after").GetProperty("filters").GetProperty("format").GetString() == "xlsx");
+    }
+
+    [Fact]
+    public async Task Unknown_format_is_rejected_before_anything_is_logged()
+    {
+        Account admin = await AccountAsync("admin");
+        foreach (string url in new[] { "/api/admin/orders/export?format=pdf", "/api/admin/customers/export?format=xls" })
+        {
+            await AssertProblemAsync(await SendAsync(HttpMethod.Get, url, admin), HttpStatusCode.BadRequest, "sales.bad_format");
+        }
+
+        Assert.Equal(0L, await AuditCountAsync(admin.Id));
+    }
+
     // ---------- Khách hàng ----------
 
     [Fact]
@@ -137,7 +221,7 @@ public class AdminExportApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         List<string[]> rows = Csv(await CsvTextAsync($"/api/admin/customers/export?q={tag}&role=customer", admin));
         Assert.Equal(11, rows[0].Length);
         string[] r = Assert.Single(rows.Skip(1));
-        Assert.Equal([buyer.Email, "Khách " + tag, "customer", "active", $"Công ty {tag}", "0109999999"], r[..6]);
+        Assert.Equal([buyer.Email, "Khách " + tag, "Khách hàng", "Hoạt động", $"Công ty {tag}", "0109999999"], r[..6]);
         Assert.Equal(["1", "300000"], r[8..10]);
 
         Assert.Single(Csv(await CsvTextAsync($"/api/admin/customers/export?q={tag}", admin)).Skip(1));
@@ -195,12 +279,44 @@ public class AdminExportApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await AssertProblemAsync(limited, HttpStatusCode.TooManyRequests, "sales.export_rate_limited");
         Assert.Equal(10L, await AuditCountAsync(admin.Id));
 
+        // Retry-After (review L3): lần xuất cũ nhất trong cửa sổ vừa xảy ra ⇒ chờ gần trọn 1 giờ.
+        TimeSpan wait = limited.Headers.RetryAfter!.Delta!.Value;
+        Assert.InRange(wait.TotalSeconds, 3000, 3600);
+        using (JsonDocument problem = JsonDocument.Parse(await limited.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal((long)wait.TotalSeconds, problem.RootElement.GetProperty("retryAfterSeconds").GetInt64());
+        }
+
+        // Lùi 9 lần xuất về 59 phút trước ⇒ lần thứ 10 tính từ mới nhất hết hạn sau ~1 phút.
+        await SqlAsync($"UPDATE audit.admin_actions SET created_at = now() - interval '59 minutes' WHERE id IN " +
+                       $"(SELECT id FROM audit.admin_actions WHERE actor_id = '{admin.Id}' ORDER BY created_at LIMIT 9)");
+        HttpResponseMessage soon = await SendAsync(HttpMethod.Get, $"/api/admin/orders/export?q={none}", admin);
+        Assert.Equal(HttpStatusCode.TooManyRequests, soon.StatusCode);
+        Assert.InRange(soon.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 1, 61);
+
         // Hạn mức theo từng admin, không theo IP: admin khác (cùng máy) vẫn xuất được.
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, $"/api/admin/orders/export?q={none}", other)).StatusCode);
 
         // Lần xuất cũ hơn 1 giờ không còn tính.
         await SqlAsync($"UPDATE audit.admin_actions SET created_at = created_at - interval '61 minutes' WHERE actor_id = '{admin.Id}'");
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, $"/api/admin/orders/export?q={none}", admin)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Payments:UnresolvedPageSize", "0")]
+    [InlineData("Payments:UnresolvedPageSize", "nhiều")]
+    [InlineData("Sales:ExportsPerAdminPerHour", "0")]
+    [InlineData("Sales:MaxExportRows", "-1")]
+    public void Bad_limits_stop_the_api_at_startup_instead_of_failing_every_request(string key, string value)
+    {
+        // Review N2: trước đây Payments:UnresolvedPageSize sai ⇒ MỌI request đối soát trả 500.
+        WebApplicationFactory<Program> bad = factory.WithWebHostBuilder(b => b.UseSetting(key, value));
+        Exception e = Assert.ThrowsAny<Exception>(() => bad.CreateClient());
+        // Range sai ⇒ OptionsValidationException; chữ thay cho số ⇒ lỗi chuyển đổi cấu hình (InvalidOperationException) — cả hai
+        // đều nêu tên khoá để người vận hành biết sửa gì.
+        string all = string.Join(" | ", Flatten(e).Select(x => $"{x.GetType().Name}: {x.Message}"));
+        Assert.Contains(Flatten(e), x => x is Microsoft.Extensions.Options.OptionsValidationException or InvalidOperationException);
+        Assert.Contains(key.Split(':')[1], all);
     }
 
     // ---------- S6 ----------
@@ -268,6 +384,56 @@ public class AdminExportApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }
 
         return rows;
+    }
+
+    private static IEnumerable<Exception> Flatten(Exception e)
+    {
+        for (Exception? x = e; x is not null; x = x.InnerException)
+        {
+            yield return x;
+            if (x is AggregateException agg)
+            {
+                foreach (Exception inner in agg.InnerExceptions.SelectMany(Flatten))
+                {
+                    yield return inner;
+                }
+            }
+        }
+    }
+
+    /// <summary>Tiêu đề cột lấy thẳng từ handler — test không chép lại danh sách.</summary>
+    private static class AdminExportsHeader
+    {
+        public static string[] Order => server.Modules.Sales.Features.Admin.AdminExportHandler.OrderHeader;
+    }
+
+    /// <summary>Đọc trang tính duy nhất thành mảng chuỗi theo đúng vị trí cột (ô trống ⇒ "").</summary>
+    private static string[][] Sheet(SpreadsheetDocument doc)
+    {
+        var rows = new List<string[]>();
+        foreach (Row row in doc.WorkbookPart!.WorksheetParts.Single().Worksheet.Descendants<Row>())
+        {
+            var cells = new List<string>();
+            foreach (Cell c in row.Elements<Cell>())
+            {
+                int col = 0;
+                foreach (char ch in new string(c.CellReference!.Value!.TakeWhile(char.IsLetter).ToArray()))
+                {
+                    col = (col * 26) + (ch - 'A' + 1);
+                }
+
+                while (cells.Count < col - 1)
+                {
+                    cells.Add("");
+                }
+
+                cells.Add(c.DataType?.Value == CellValues.InlineString ? c.InlineString!.Text!.Text : c.CellValue?.Text ?? "");
+            }
+
+            rows.Add([.. cells]);
+        }
+
+        return [.. rows];
     }
 
     private async Task<string> CsvTextAsync(string url, Account who, WebApplicationFactory<Program>? app = null)

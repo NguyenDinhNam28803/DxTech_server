@@ -20,11 +20,12 @@ public interface IAdminAudit
                 string? reason = null, object? before = null, object? after = null);
 
     /// <summary>
-    /// Số dòng của <paramref name="actorId"/> thuộc <paramref name="actions"/> từ <paramref name="since"/> (PR-25: hạn mức
-    /// xuất CSV / admin / giờ). Đếm trên chính nhật ký ⇒ đúng theo từng admin, không mất khi API khởi động lại.
-    /// Dùng index <c>ix_admin_actions_actor</c>.
+    /// Thời điểm của tối đa <paramref name="take"/> dòng MỚI NHẤT của <paramref name="actorId"/> thuộc <paramref name="actions"/>
+    /// từ <paramref name="since"/>, mới nhất trước (PR-25: hạn mức xuất file / admin / giờ; PR-25b: tính luôn <c>Retry-After</c>).
+    /// Đếm trên chính nhật ký ⇒ đúng theo từng admin, không mất khi API khởi động lại.
+    /// Lọc theo index <c>ix_admin_actions_actor</c> (actor_id) rồi theo thời gian — thêm index theo created_at ở Phase 5 (review L2).
     /// </summary>
-    Task<int> CountSinceAsync(Guid actorId, IReadOnlyCollection<string> actions, DateTimeOffset since, CancellationToken ct);
+    Task<IReadOnlyList<DateTimeOffset>> RecentAsync(Guid actorId, IReadOnlyCollection<string> actions, DateTimeOffset since, int take, CancellationToken ct);
 }
 
 /// <summary>Loại thao tác — trùng CHECK <c>ck_admin_actions_action</c>. Thêm giá trị = 1 migration nhỏ.</summary>
