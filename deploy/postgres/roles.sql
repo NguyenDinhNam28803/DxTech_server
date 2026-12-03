@@ -198,6 +198,26 @@ BEGIN
 END
 $roles5d$;
 
+-- 5e. Assistant (AI-0c, ADR-016): lịch sử hội thoại chỉ thêm; feedback/usage không xoá lẻ -----------------
+-- Giống hệt server/Modules/Assistant/Persistence/AssistantPrivileges.cs. Bỏ qua khi migration Assistant_Initial chưa chạy.
+DO $roles5e$
+BEGIN
+  IF to_regclass('assistant.messages') IS NOT NULL THEN
+    EXECUTE $sql$
+        DO $assistant$
+        BEGIN
+          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dxtechs_app') THEN
+            REVOKE UPDATE, DELETE, TRUNCATE ON assistant.messages, assistant.tool_calls FROM dxtechs_app;
+            REVOKE DELETE, TRUNCATE ON assistant.feedback, assistant.usage_daily FROM dxtechs_app;
+            REVOKE TRUNCATE ON assistant.conversations FROM dxtechs_app;
+          END IF;
+        END
+        $assistant$;
+    $sql$;
+  END IF;
+END
+$roles5e$;
+
 -- 6. Quyền tự động cho đối tượng dxtechs_owner tạo SAU NÀY (schema/bảng của migration mới) -------
 ALTER DEFAULT PRIVILEGES FOR ROLE dxtechs_owner GRANT USAGE ON SCHEMAS TO dxtechs_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE dxtechs_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO dxtechs_app;

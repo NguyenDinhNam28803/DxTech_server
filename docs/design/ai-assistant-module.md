@@ -54,7 +54,7 @@ Quy ước như các schema khác: id `uuid` v7 do ứng dụng sinh (ADR-006), 
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | `id` | uuid PK | |
-| `user_id` | uuid NOT NULL | chủ hội thoại (bắt buộc đăng nhập — không lưu IP, không có hội thoại ẩn danh) |
+| `user_id` | uuid NOT NULL, FK → `identity.users` **ON DELETE CASCADE** | chủ hội thoại (bắt buộc đăng nhập — không lưu IP, không có hội thoại ẩn danh). CASCADE vì hội thoại là dữ liệu cá nhân của chính tài khoản: xoá cứng tài khoản thì hội thoại đi theo |
 | `prompt_version` | text NOT NULL | ghim phiên bản system prompt + bộ tool |
 | `model` | text NOT NULL | model cấu hình lúc tạo |
 | `status` | text NOT NULL | `open` · `closed` (hết lượt / đổi prompt) · `handed_off` |
@@ -122,6 +122,20 @@ theo `ON DELETE CASCADE`. Trigger khoá ngoại của PostgreSQL chạy với qu
 `dxtechs_app` → lỗi quyền; (2) xoá conversation → messages biến mất.
 
 ---
+
+### 2.7 Đã làm ở AI-0c (03/12/2026)
+
+- Migration `Assistant_Initial` + `AssistantPrivileges` + `deploy/postgres/roles.sql` mục **5e** (giống hệt, test so sánh).
+- Job `AssistantRetention` (mỗi ngày, lô 500, `Assistant:RetentionDays` = 90).
+- Đã kiểm chứng trên PostgreSQL thật (script `.github/scripts/test-db-roles.sh`, chạy trong CI): `dxtechs_app` không
+  UPDATE/DELETE được `messages`/`tool_calls`, không DELETE được `feedback`/`usage_daily`; xoá `conversations` vẫn kéo theo
+  cả ba bảng con dù app không có quyền DELETE ở đó — cả sau migration lẫn sau khi chạy lại roles.sql. Thử phá: bỏ mục 5e
+  ⇒ 6 kiểm tra đỏ.
+- Integration test: `content` đọc lại đúng từng byte (thứ tự khoá, khoảng trắng, `\u2014`); CHECK cặp role/kind, mảng
+  JSON, `seq` trùng; job xoá đúng hội thoại quá hạn, giữ hội thoại còn hạn và `usage_daily`.
+- **Việc mở cho AI-1a:** khi Identity ẩn danh hoá tài khoản (trạng thái `disabled` — "đã xoá dữ liệu"), tài khoản không bị
+  xoá cứng nên CASCADE không chạy. Cần xoá hội thoại của tài khoản đó: thêm vào job `AssistantRetention` một bước đọc danh
+  sách tài khoản `disabled` qua contract của Identity (không đọc thẳng `identity.users`).
 
 ## 3. API
 
