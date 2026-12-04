@@ -209,6 +209,47 @@ public class AdminContentApiTests(ApiFactory factory) : IClassFixture<ApiFactory
     }
 
     [Fact]
+    public async Task Summary_counts_and_virtual_status_filters_separate_scheduled_from_live()
+    {
+        // Các lớp test khác chạy song song trên cùng DB ⇒ chỉ khẳng định quan hệ chắc chắn đúng, không khẳng định con số tuyệt đối.
+        HttpClient c = Client(_editor);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(await TokenAsync("customer")).GetAsync("/api/admin/content/summary")).StatusCode);
+
+        (Guid draft, _) = await IdAndETag(await c.PostAsJsonAsync("/api/admin/content/posts",
+            new { type = "news", slug = TestDatabase.Unique("nhap"), content = Input("Nháp", "x") }));
+        (Guid later, string etag) = await IdAndETag(await c.PostAsJsonAsync("/api/admin/content/posts",
+            new { type = "news", slug = TestDatabase.Unique("hen-gio"), content = Input("Hẹn giờ", "x") }));
+        Assert.Equal(HttpStatusCode.OK, (await Send(c, HttpMethod.Post, $"/api/admin/content/posts/{later}/publish", etag,
+            new { publishedAt = DateTimeOffset.UtcNow.AddDays(3) })).StatusCode);
+        (Guid now, string etag2) = await IdAndETag(await c.PostAsJsonAsync("/api/admin/content/posts",
+            new { type = "news", slug = TestDatabase.Unique("dang-ngay"), content = Input("Đăng ngay", "x") }));
+        Assert.Equal(HttpStatusCode.OK, (await Send(c, HttpMethod.Post, $"/api/admin/content/posts/{now}/publish", etag2, new { })).StatusCode);
+
+        JsonElement summary = await c.GetFromJsonAsync<JsonElement>("/api/admin/content/summary");
+        Assert.True(summary.GetProperty("draft").GetInt32() >= 1);
+        Assert.True(summary.GetProperty("scheduled").GetInt32() >= 1);
+        Assert.True(summary.GetProperty("live").GetInt32() >= 1);
+        Assert.True(summary.GetProperty("archived").GetInt32() >= 0);
+        Assert.True(summary.GetProperty("leadsNew").GetInt32() >= 0);
+
+        async Task<HashSet<Guid>> Ids(string status) =>
+            (await c.GetFromJsonAsync<JsonElement>($"/api/admin/content/posts?type=news&status={status}&limit=100"))
+            .GetProperty("items").EnumerateArray().Select(p => p.GetProperty("id").GetGuid()).ToHashSet();
+
+        HashSet<Guid> scheduled = await Ids("scheduled");
+        HashSet<Guid> live = await Ids("live");
+        HashSet<Guid> published = await Ids("published");
+        Assert.Contains(later, scheduled);
+        Assert.DoesNotContain(later, live);
+        Assert.Contains(now, live);
+        Assert.DoesNotContain(now, scheduled);
+        Assert.Contains(later, published); // "published" vẫn gồm cả bài hẹn giờ như trước
+        Assert.Contains(now, published);
+        Assert.DoesNotContain(draft, published);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.GetAsync("/api/admin/content/posts?status=sap-dang")).StatusCode);
+    }
+
+    [Fact]
     public async Task Maintenance_keeps_50_revisions_per_post_and_anonymizes_leads_after_24_months()
     {
         HttpClient c = Client(_editor);

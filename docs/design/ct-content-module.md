@@ -88,6 +88,7 @@ Luật: `id` duy nhất trong bài (sinh ở client, giữ nguyên khi sửa —
 | `POST …/{id}/publish` `{publishedAt?}` · `POST …/{id}/unpublish` | Hẹn giờ = `publishedAt` tương lai |
 | `PUT …/{id}/slug` | Ghi `slug_redirects` |
 | `GET …/{id}/revisions` · `POST …/{id}/revisions/{rev}/restore` | |
+| `GET /api/admin/content/summary` | Đếm bài theo trạng thái (hẹn giờ tách khỏi đang hiện) + lead mới — badge trang biên tập (CT-UI) |
 | `GET/POST/PUT/DELETE /api/admin/content/topics` | |
 | `POST /api/admin/content/media` (multipart) · `GET …/media?cursor=` · `DELETE …/media/{id}` | Xoá chặn nếu còn bài dùng |
 | `GET/POST /api/admin/content/courses/{postId}/sessions` | |

@@ -199,7 +199,8 @@ Chống ghi đè: GET trả `ETag`; mọi thao tác sửa bài/chủ đề gửi
 
 | Method · Path | Ghi chú |
 |---|---|
-| `GET /api/admin/content/posts?type=&status=&topicId=&q=&cursor=` · `GET …/posts/{id}` | Gồm cả nháp; sửa gần nhất trước |
+| `GET /api/admin/content/posts?type=&status=&topicId=&q=&cursor=` · `GET …/posts/{id}` | Gồm cả nháp; sửa gần nhất trước. `status`: draft · published (gồm hẹn giờ) · scheduled · live · archived |
+| `GET /api/admin/content/summary` | Số liệu trang biên tập: `{draft, scheduled, live, archived, leadsNew}` (CT-UI) |
 | `POST /api/admin/content/posts` `{type, slug, content}` | Tạo **nháp** + revision đầu. Slug cố định (đổi bằng thao tác riêng) |
 | `PUT …/posts/{id}` | Lưu nội dung (khối được kiểm theo danh sách trắng, ảnh phải tồn tại) ⇒ revision mới |
 | `POST …/{id}/publish` `{publishedAt?}` · `…/unpublish` · `…/archive` | `publishedAt` tương lai = hẹn giờ |
