@@ -38,6 +38,9 @@ public sealed record AdminPostRow(Guid Id, string Type, string Slug, string Stat
 
 public sealed record AdminPostPage(IReadOnlyList<AdminPostRow> Items, string? NextCursor);
 
+/// <summary>Số liệu cho trang biên tập (CT-UI): bài theo trạng thái — "hẹn giờ" tách khỏi "đã đăng" — và lead mới chờ xử lý.</summary>
+public sealed record AdminContentSummary(int Draft, int Scheduled, int Live, int Archived, int LeadsNew);
+
 public sealed record RevisionRow(long Id, string Title, Guid SavedBy, DateTimeOffset SavedAt);
 
 public sealed class AdminListPostsQuery
@@ -63,6 +66,10 @@ public sealed class AdminListPostsQuery
 public sealed partial class AdminPostsHandler
 {
     public const int MaxListLimit = 100;
+
+    internal const string ScheduledStatus = "scheduled";
+
+    internal const string LiveStatus = "live";
 
     private readonly AppDbContext _db;
     private readonly TimeProvider _clock;
@@ -100,13 +107,25 @@ public sealed partial class AdminPostsHandler
 
         if (q.Status is not null)
         {
-            if (!SnakeCaseEnumConverter<PostStatus>.DbValues.Contains(q.Status))
+            // Hai giá trị ảo (CT-UI): scheduled = đã đăng nhưng chưa tới giờ; live = đang hiện trên web. "published" gồm cả hai.
+            DateTimeOffset now = _clock.GetUtcNow();
+            if (q.Status == ScheduledStatus)
             {
-                return Error.Validation("content.invalid_status", "Trạng thái: draft, published hoặc archived.");
+                posts = posts.Where(p => p.Status == PostStatus.Published && p.PublishedAt > now);
             }
-
-            PostStatus status = SnakeCaseEnumConverter<PostStatus>.FromProvider(q.Status);
-            posts = posts.Where(p => p.Status == status);
+            else if (q.Status == LiveStatus)
+            {
+                posts = posts.Where(p => p.Status == PostStatus.Published && (p.PublishedAt == null || p.PublishedAt <= now));
+            }
+            else if (!SnakeCaseEnumConverter<PostStatus>.DbValues.Contains(q.Status))
+            {
+                return Error.Validation("content.invalid_status", "Trạng thái: draft, published, scheduled, live hoặc archived.");
+            }
+            else
+            {
+                PostStatus status = SnakeCaseEnumConverter<PostStatus>.FromProvider(q.Status);
+                posts = posts.Where(p => p.Status == status);
+            }
         }
 
         if (q.TopicId is { } topicId)
@@ -136,6 +155,26 @@ public sealed partial class AdminPostsHandler
             rows.Take(limit).Select(p => new AdminPostRow(p.Id, TypeName(p.PostType), p.Slug, StatusName(p.Status), p.Title,
                 p.TopicId, p.ParentId, p.PublishedAt, p.UpdatedAt, p.IsFeatured)).ToList(),
             rows.Count > limit ? PublicContentHandler.EncodeCursor(rows[limit - 1].UpdatedAt, rows[limit - 1].Id) : null);
+    }
+
+    /// <summary>Đếm bài theo trạng thái trong một truy vấn (bài đã xoá mềm bị bộ lọc chung loại ra) + lead mới.</summary>
+    public async Task<AdminContentSummary> SummaryAsync(CancellationToken ct)
+    {
+        DateTimeOffset now = _clock.GetUtcNow();
+        var counts = await _db.Set<Post>().AsNoTracking()
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                Draft = g.Count(p => p.Status == PostStatus.Draft),
+                Scheduled = g.Count(p => p.Status == PostStatus.Published && p.PublishedAt > now),
+                Live = g.Count(p => p.Status == PostStatus.Published && (p.PublishedAt == null || p.PublishedAt <= now)),
+                Archived = g.Count(p => p.Status == PostStatus.Archived),
+            })
+            .SingleOrDefaultAsync(ct);
+        int leadsNew = await _db.Set<Lead>().CountAsync(l => l.Status == LeadStatus.New, ct);
+        return counts is null
+            ? new AdminContentSummary(0, 0, 0, 0, leadsNew)
+            : new AdminContentSummary(counts.Draft, counts.Scheduled, counts.Live, counts.Archived, leadsNew);
     }
 
     public async Task<Result<AdminPostView>> GetAsync(Guid id, CancellationToken ct)
