@@ -1,333 +1,301 @@
-# DxTech_server
+# DXTechs Server
 
-API ASP.NET Core 8 + EF Core 8 (PostgreSQL) cho DXTechs.
+Backend modular monolith của DXTechs: ASP.NET Core 8, EF Core 8 và PostgreSQL 15. Một API phục vụ website, admin, thanh toán và tác vụ nền; code nghiệp vụ được chia theo module và dữ liệu được tách bằng schema PostgreSQL.
 
-## Chạy local
+> **Tài liệu theo đối tượng**
+>
+> - Người mới phát triển backend: [Onboarding server](docs/server-onboarding.md)
+> - Sơ đồ và giải thích luồng dữ liệu: [Luồng dữ liệu các module](docs/server-data-flows.md)
+> - Biên tập viên sử dụng CMS: [Hướng dẫn quản trị nội dung](../docs/content-admin-guide.md)
+> - Vận hành VPS: [Sổ tay deploy VPS](deploy/vps/README.md)
+> - Quyết định kiến trúc: [ADRs](docs/adr/README.md)
 
-```bash
-docker compose up -d                       # PostgreSQL 15 tại localhost:5432
-dotnet tool restore                        # cài dotnet-ef 8.0.8 theo .config/dotnet-tools.json
+## 1. Chạy nhanh ở máy phát triển
+
+Các lệnh dưới đây chạy từ thư mục `server/` của repository:
+
+```powershell
+Set-Location D:\DXtechs\server
+docker compose up -d postgres
+dotnet tool restore
+dotnet restore server/server.csproj
+
+# Đưa schema của database local lên migration mới nhất.
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+dotnet tool run dotnet-ef database update --project server/server.csproj
+
+# Chạy API; profile http đặt ASPNETCORE_ENVIRONMENT=Development và cổng 5043.
 dotnet run --project server/server.csproj --launch-profile http
-# Swagger: http://localhost:5043/swagger
 ```
 
-> .NET 8 SDK không đọc được `server.slnx` trên dòng lệnh: luôn build/run qua `server/server.csproj`
-> (Visual Studio 2022 17.13+ mở được `.slnx`).
+- Swagger: `http://localhost:5043/swagger`
+- Liveness: `http://localhost:5043/api/health`
+- Readiness (có kiểm tra PostgreSQL): `http://localhost:5043/api/health/ready`
+- PostgreSQL local: `localhost:5432`, database `appdb`, user `appuser` (giá trị phát triển trong `docker-compose.yml`).
 
-## Cấu trúc (ADR-001)
+Đóng API bằng `Ctrl+C`; dừng PostgreSQL khi không dùng bằng `docker compose stop postgres`. `docker compose down` giữ volume; chỉ xoá dữ liệu local khi chủ động xoá volume.
 
-```
+> .NET SDK 8 không đọc `server.slnx` bằng CLI. Build, run và test trực tiếp qua `.csproj`. Các giá trị cấu hình/dev credential trong `appsettings.Development.json` chỉ dành cho máy dev/test, không dùng cho production.
+
+## 2. Cấu trúc và quy tắc kiến trúc
+
+```text
 server/
-├─ Program.cs                     chỉ đăng ký hạ tầng + AddXxxModule(); không chứa logic
-├─ Shared/                        kernel, không phụ thuộc module/hạ tầng (test kiến trúc kiểm tra)
-│  ├─ Results/                    Result, Result<T>, Error, ErrorType           (ADR-004)
-│  ├─ Paging/                     PageRequest, PagedResult<T>
-│  ├─ Ids/UuidV7.cs               khoá chính UUID v7                            (ADR-006)
-│  └─ Abstractions/IAuditable.cs  created_at / updated_at
-├─ Infrastructure/
-│  ├─ Persistence/                AppDbContext, SnakeCaseNamingConvention, AuditableInterceptor
-│  ├─ Http/ResultHttpExtensions   Result → 200/201/204 hoặc ProblemDetails
-│  └─ Options/                    cấu hình có kiểm tra khi khởi động (ValidateOnStart)
-└─ Modules/<Module>/              Contracts/ (public) · Domain/ · Persistence/ · Features/ · Api/
-tests/
-├─ server.UnitTests/              Shared, convention, interceptor, quy tắc kiến trúc
-└─ server.IntegrationTests/       API thật + PostgreSQL thật (WebApplicationFactory)
-docs/adr/                         ADR-001 … ADR-010
+├── server/
+│   ├── Program.cs
+│   ├── Infrastructure/
+│   │   ├── Http/                 Result -> HTTP, xử lý lỗi
+│   │   ├── Options/              kiểm tra cấu hình lúc khởi động
+│   │   └── Persistence/          AppDbContext, convention, interceptor, migrations
+│   ├── Shared/                   kiểu dùng chung, không chứa nghiệp vụ module
+│   └── Modules/
+│       ├── Identity/
+│       ├── Catalog/
+│       ├── Inventory/
+│       ├── Sales/
+│       ├── Payments/
+│       ├── Content/
+│       └── Audit/
+├── tests/
+│   ├── server.UnitTests/
+│   └── server.IntegrationTests/
+├── docs/                         ADR, schema, migration SQL, thiết kế
+├── deploy/
+│   ├── postgres/                 role và quyền DB production
+│   └── vps/                      script vận hành VPS
+├── docker-compose.yml            PostgreSQL local
+└── docker-compose.prod.yml       stack production
 ```
 
-Quy ước trong module:
-- Entity, handler, cấu hình EF: `internal`. Chỉ `Contracts/`, `Api/` (controller) và lớp `XxxModule` là `public`.
-- Module A không dùng type của module B ngoài `Modules/B/Contracts`.
-- Bảng luôn đặt tên tường minh, số nhiều, có schema: `ToTable("products", CatalogModule.Schema)`.
-  Cột, khoá, index tự sinh theo snake_case.
-- Use case trả `Result<T>`; controller gọi `this.ToActionResult(result)`.
+Module thường có `Api/`, `Features/`, `Domain/`, `Persistence/`, `Contracts/`, và lớp `XxxModule` để đăng ký dịch vụ. Không phải module nào cũng cần đủ mọi thư mục.
 
-## Test
+- Controller nhận HTTP, gọi handler và chuyển kết quả sang HTTP; không đặt nghiệp vụ trong controller.
+- Handler thực hiện một use case, thao tác `AppDbContext` và trả `Result` / `Result<T>`. Không có mediator/CQRS framework.
+- Entity, mapping EF và phần triển khai nội bộ của module không được module khác tham chiếu trực tiếp. Tích hợp module qua `Contracts/`.
+- Mỗi module sở hữu schema PostgreSQL riêng. Tất cả dùng **một `AppDbContext`**, nhờ vậy một transaction có thể cập nhật nhiều module khi nghiệp vụ cần tính nguyên tử.
+- Thêm bảng bằng `IEntityTypeConfiguration<T>` trong `Modules/<Module>/Persistence`; tên bảng ghi rõ schema. Convention dùng `snake_case`.
+- Các quy ước chung: UUID v7, thời gian UTC (`DateTimeOffset`/`TimeProvider`), tiền VND dạng `bigint`, enum lưu dạng `snake_case`, lỗi nghiệp vụ dùng `ProblemDetails`.
 
-```bash
-docker compose up -d                       # PostgreSQL cho integration test
+Đọc [ADR-001](docs/adr/001-modular-monolith.md), [ADR-002](docs/adr/002-single-dbcontext-schema-per-module.md), [ADR-003](docs/adr/003-handlers-dbcontext-manual-mapping.md) và [ADR-004](docs/adr/004-result-problem-details.md) trước khi thêm module/use case.
+
+## 3. Module và chức năng hiện có
+
+| Module | Schema | Nhiệm vụ / điểm vào chính | Tích hợp liên module |
+| --- | --- | --- | --- |
+| **Identity** | `identity` | Đăng ký, đăng nhập, refresh/logout, hồ sơ, đổi mật khẩu, khóa/mở khóa user, policy và rate limit. | Cấp `IUserProfiles`, `IUserDirectory`, `Policies`; ghi Audit. |
+| **Catalog** | `catalog` | Danh mục, sản phẩm và gói bán; API đọc công khai, tìm kiếm, seed demo. | Cấp `IVariantPricing`, `IVariantDirectory`, sitemap; đọc tồn qua `IStockQuery`. |
+| **Inventory** | `inventory` | Nhập và quản lý license key đã mã hóa; số lượng tồn; giữ, trả, giao, thu hồi key. | Cấp `IStockQuery`, `IKeyReservation`; tra SKU qua `IVariantDirectory`. |
+| **Sales** | `sales` | Báo giá giỏ, tạo/xem/hủy đơn, lịch sử trạng thái, admin sales và hết hạn đơn. | Dùng giá Catalog, profile Identity, kho Inventory, hướng dẫn Payments; cấp `IOrderPayments`. |
+| **Payments** | `payments` | Hướng dẫn chuyển khoản VietQR, nhận webhook SePay, hộp thư sự kiện, đối soát. | Gọi `IOrderPayments` của Sales trong transaction xử lý thanh toán. |
+| **Content** | `content` | Bài viết/chủ đề, nội dung công khai, CMS API, media, lịch khóa học, đăng ký tư vấn, sitemap. | Dùng Identity cho policy và tác giả seed; chia sẻ sitemap với Catalog. |
+| **Audit** | `audit` | Nhật ký thao tác quản trị và API đọc nhật ký. | Cấp `IAdminAudit`; hiện được Identity dùng khi khóa/mở khóa tài khoản. |
+
+Chi tiết từng luồng HTTP, tác vụ nền, giao tiếp qua Contracts và file triển khai nằm trong [server-data-flows.md](docs/server-data-flows.md).
+
+**Giới hạn cần biết khi phát triển:** hiện có API public để đọc Catalog và API admin cho Sales, Inventory, Payments, Identity, Content, Audit. Chưa có controller admin để CRUD danh mục/sản phẩm Catalog trong server hiện tại. Các action audit cho sản phẩm/đơn hàng được khai báo trước trong danh sách audit nhưng không đồng nghĩa đã có use case tương ứng.
+
+## 4. HTTP API
+
+Mọi route bắt đầu bằng `/api/`. MVC yêu cầu xác thực mặc định; endpoint public phải khai báo `[AllowAnonymous]`. API production đặt tại `https://api.dxtechs.com`; website là `https://dxtechs.com`.
+
+### Public
+
+| Nhóm | Endpoint chính | Mục đích |
+| --- | --- | --- |
+| Health | `GET /api/health`, `GET /api/health/ready` | Process sống / process và database sẵn sàng. |
+| Catalog | `GET /api/categories`, `GET /api/products`, `GET /api/products/search`, `GET /api/products/{slug}` | Cây danh mục, danh sách/tìm kiếm, chi tiết sản phẩm và các gói đang bán. |
+| Content | `GET /api/content/topics`, `GET /api/content/posts`, `GET /api/content/posts/{type}/{slug}`, `GET /api/content/featured`, `GET /api/content/courses/{slug}/sessions`, `GET /api/content/sitemap.xml` | Đọc nội dung đã đăng; GET nội dung thường cache 60 giây, sitemap cache 1 giờ. |
+| Lead | `POST /api/content/leads` | Nhận đăng ký; đóng nếu chưa cấu hình phiên bản văn bản đồng ý. |
+| Cart | `POST /api/cart/quote` | Báo giá/tồn theo dữ liệu server tính. |
+| Orders | `POST /api/orders`, `GET /api/orders/{code}`, `POST /api/orders/{code}/cancel`, `GET /api/me/orders` | Tạo và quản lý đơn của tài khoản hiện tại. |
+| Auth | `POST /api/auth/register`, `/login`, `/refresh`, `/logout` | Quản lý phiên. |
+
+### Authenticated / Admin
+
+| Nhóm | Endpoint chính | Quyền |
+| --- | --- | --- |
+| Hồ sơ | `GET /api/me`, `PUT /api/me/password`, `POST /api/me/logout-all` | Bearer token. |
+| Identity admin | `GET /api/admin/ping`, `POST /api/admin/users/{id}/lock`, `/unlock` | Admin đang hoạt động. |
+| Content admin | `/api/admin/content/*` | `editor` hoặc `admin`; bài, revision, ảnh, chủ đề, khóa học và leads. |
+| Sales admin | `/api/admin/sales/overview`, `/api/admin/orders*`, `/api/admin/customers` | Admin đang hoạt động. |
+| Inventory admin | `GET /api/admin/inventory`, `/batches`, `POST /api/admin/inventory/import` | Admin; endpoint không trả license key rõ. |
+| Payment admin | `GET /api/admin/payments/unresolved`, `POST /api/admin/payments/{id}/resolve` | Admin. |
+| Audit admin | `GET /api/admin/audit` | Admin. |
+| SePay | `POST /api/payments/webhooks/sepay` | Không dùng Bearer; kiểm tra IP, HMAC và timestamp khi bật. |
+
+Chi tiết query/body và mã lỗi nằm trên controller tương ứng; môi trường Development bật Swagger để tra response thực tế. Lỗi nghiệp vụ/validation chuẩn hóa thành RFC 7807 `ProblemDetails`, thường có `code` và `errors`.
+
+## 5. Xác thực, quyền và dữ liệu nhạy cảm
+
+- Access token JWT có thời hạn ngắn và client giữ trong bộ nhớ; refresh token chỉ ở cookie HttpOnly, xoay vòng khi refresh.
+- Policy `admin` yêu cầu tài khoản active và role admin; policy `content` chấp nhận editor/admin. Policy kiểm tra trạng thái/role/security stamp từ DB, không chỉ tin role claim cũ.
+- `editor` không có quyền trên API đơn hàng, thanh toán, kho key hoặc quản lý người dùng.
+- API dùng `UseForwardedHeaders` sau proxy, CORS allowlist, rate limiter, exception handler và ProblemDetails. Thứ tự middleware được cấu hình tại [Program.cs](server/Program.cs).
+- License key lưu mã hóa AES-256-GCM; khóa mã hóa/HMAC không nằm trong database backup. Không ghi key rõ vào log, response admin hoặc test snapshot.
+- Audit append-only theo use case hiện được nối; tránh đưa email, tên, điện thoại hoặc dữ liệu cá nhân vào JSON before/after.
+- Không commit `.env`, private signing/encryption keys, dữ liệu thật hoặc file chứa license keys.
+
+## 6. Cấu hình
+
+Nguồn cấu hình là `appsettings*.json`, User Secrets và biến môi trường theo quy tắc ASP.NET Core. Ví dụ biến `Content:Leads:ConsentVersion` tương ứng `Content__Leads__ConsentVersion`.
+
+| Cấu hình | Dùng cho | Trạng thái khi chưa đặt |
+| --- | --- | --- |
+| `ConnectionStrings:DefaultConnection` | Kết nối PostgreSQL | API/migration không thể truy cập DB. |
+| `Cors:AllowedOrigins` | Origin website được phép gọi API | Sai cấu hình (rỗng, `*`, URL có path hoặc HTTP ngoài localhost) làm API fail-fast. |
+| `Auth:SigningKeys:0` / `AUTH_SIGNING_KEY` | Ký JWT | Bắt buộc production. `AUTH_SIGNING_KEY_PREVIOUS` chỉ dùng trong giai đoạn xoay khóa. |
+| `License:EncryptionKeys:<version>`, `License:HmacKey` | Bảo vệ license key | Bắt buộc để API production khởi động. Khóa không nằm trong DB. |
+| `Payments:BankTransfer:*` | Tài khoản in trên VietQR | Có thể để trống; đặt hàng trả `422 sales.ordering_unavailable`. |
+| `Payments:Sepay:WebhookSecret` | Bật webhook SePay | Trống thì endpoint webhook trả 404. |
+| `Content:Leads:ConsentVersion` | Phiên bản nội dung đồng ý trên form lead | Trống thì lead trả `422 content.leads_unavailable`. |
+| `Content:MediaRoot`, `CONTENT_MEDIA_DIR` | Lưu file ảnh và mount thư mục host vào container | Không ghi được thì riêng upload ảnh thất bại; API còn hoạt động. |
+
+Production bắt buộc thêm `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD`. Tạo giá trị theo [docker-compose.prod.yml](docker-compose.prod.yml) và các hướng dẫn vận hành; không sao chép secret production vào tài liệu/issue. Nginx phục vụ `/media/` trực tiếp từ thư mục media host.
+
+## 7. Dữ liệu demo và thao tác one-shot
+
+Các lệnh dưới đây chạy API một lần rồi thoát, không khởi động HTTP server:
+
+```powershell
+# Tạo admin; mật khẩu nhập qua terminal, không truyền làm tham số.
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+dotnet run --no-launch-profile --project server/server.csproj -- --create-admin admin@dxtechs.local --name "Admin Local"
+
+# Seed danh mục và sản phẩm demo; dry-run trước nếu cần.
+dotnet run --no-launch-profile --project server/server.csproj -- --seed-demo --dry-run
+dotnet run --no-launch-profile --project server/server.csproj -- --seed-demo
+
+# Đổi role tài khoản đã đăng ký.
+dotnet run --no-launch-profile --project server/server.csproj -- --set-role editor@dxtechs.local editor
+
+# Seed nội dung site hiện có (cần admin đã tồn tại).
+dotnet run --no-launch-profile --project server/server.csproj -- --seed-content --dry-run
+dotnet run --no-launch-profile --project server/server.csproj -- --seed-content
+
+Remove-Item Env:ASPNETCORE_ENVIRONMENT
+```
+
+Các seed thêm dữ liệu còn thiếu theo định danh/slug; không dùng để reset DB hoặc ghi đè nội dung đã biên tập. `--import-keys <SKU>` đọc từng key qua stdin; trước khi chạy thật phải đọc [ADR-014](docs/adr/014-license-key-encryption.md) và hướng dẫn tại mục **License key** trong onboarding, không đặt key vào command argument.
+
+## 8. Migration và database
+
+- EF model của mọi module nằm trong cùng project, migration tập trung ở `server/Infrastructure/Persistence/Migrations`.
+- Migration local:
+
+```powershell
+dotnet tool run dotnet-ef migrations add <Module>_<TenMigration> `
+  --project server/server.csproj `
+  --output-dir Infrastructure/Persistence/Migrations
+dotnet tool run dotnet-ef migrations script --project server/server.csproj `
+  --output docs/migrations/<ten-migration>.sql
+dotnet tool run dotnet-ef database update --project server/server.csproj
+```
+
+- Commit migration và SQL để review. Migration phải tương thích với API version trước khi deploy.
+- Production tách quyền: `db-roles` tạo role/quyền; `migrate` chạy EF bundle với `dxtechs_owner`; `api` chạy `dxtechs_app` chỉ có quyền DML, không DDL. Migration không tự tạo extension cần superuser; phần đó đặt trong [roles.sql](deploy/postgres/roles.sql).
+- Không sửa migration đã deploy; tạo migration mới để thay đổi schema. Không chạy migration bằng `dxtechs_app`.
+- SQL thiết kế/đã duyệt: [docs/database](docs/database), [docs/migrations](docs/migrations).
+
+## 9. Build và test
+
+Chạy từ `server/`:
+
+```powershell
+dotnet build server/server.csproj
 dotnet test tests/server.UnitTests/server.UnitTests.csproj
+
+# Cần PostgreSQL local đang chạy; integration test áp migrations vào DB test.
 dotnet test tests/server.IntegrationTests/server.IntegrationTests.csproj
 ```
 
-Integration test dùng PostgreSQL thật (ADR-005). Mặc định trỏ tới database của `docker compose`
-(`appdb` / `appuser`); đổi bằng biến môi trường `TEST_CONNECTION_STRING`. Trên CI, GitHub Actions
-chạy một container `postgres:15` cho mỗi lần build.
+Integration test dùng PostgreSQL thật, mặc định `appdb` / `appuser`; có thể đổi bằng `TEST_CONNECTION_STRING`. Không chạy integration test trên database có dữ liệu cần giữ. Test cấu trúc module ở `tests/server.UnitTests/Architecture`; test API/DB theo module ở `tests/server.IntegrationTests`.
 
-## Địa chỉ production (ADR-011)
+## 10. Production và vận hành
 
-| Thành phần | URL |
-|---|---|
-| Web (client) | `https://dxtechs.com` |
-| API | `https://api.dxtechs.com/api/...` |
-| Kiểm tra sức khoẻ | `https://api.dxtechs.com/api/health`, `https://api.dxtechs.com/api/health/ready` |
+`docker-compose.prod.yml` mô tả thứ tự triển khai:
 
-API chỉ nghe `127.0.0.1:8080` trên VPS, Nginx chuyển tiếp từ `api.dxtechs.com`. Gọi trực tiếp để debug qua SSH tunnel:
-`ssh -N -L 8080:127.0.0.1:8080 dxtechs` rồi `curl http://localhost:8080/api/health/ready`.
+1. `postgres` healthy.
+2. `db-roles` áp quyền database.
+3. `migrate` chạy migration bundle; nếu lỗi, API mới không khởi động.
+4. `api` chạy sau khi migrate thành công, publish duy nhất ở `127.0.0.1:8080`; Nginx terminate HTTPS và proxy.
 
-## CORS
+Log production là JSON trên stdout, Docker rotation giới hạn dung lượng. Health checks:
 
-Web và API khác origin nên trình duyệt cần CORS. Danh sách origin được phép nằm ở `Cors:AllowedOrigins`
-(`appsettings.json`: `https://dxtechs.com`; `appsettings.Development.json`: `http://localhost:5173`, `http://localhost:4173`).
-Ghi đè trên VPS bằng biến môi trường `Cors__AllowedOrigins__0=...`. Cấm `*`, cấm đường dẫn hoặc `/` cuối,
-cấm `http://` ngoài localhost — sai cấu hình thì API không khởi động.
+- `/api/health`: liveness, không phụ thuộc DB.
+- `/api/health/ready`: readiness, trả lỗi nếu DB không sẵn sàng.
 
-## Health check
+Hướng dẫn deploy/rollback, firewall, SSH, Nginx và backup nằm trong [deploy/vps/README.md](deploy/vps/README.md), [backup/README.md](deploy/vps/backup/README.md) và workflow CI/CD. Rollback image API không tự rollback migration đã chạy.
 
-| Endpoint | Ý nghĩa | Dùng cho |
-|---|---|---|
-| `GET /api/health` | Process còn sống (không chạm DB) | Uptime monitor |
-| `GET /api/health/ready` | API chạy **và** kết nối được PostgreSQL (503 nếu DB lỗi) | Bước kiểm tra sau deploy của CI |
-
-## API Catalog (PR-4)
-
-| Endpoint | Mô tả |
-|---|---|
-| `GET /api/categories` | Cây danh mục đang hiển thị |
-| `GET /api/products?category=&platform=&licenseType=&minPrice=&maxPrice=&q=&sort=&page=&pageSize=` | Danh sách sản phẩm đang bán (giá, giá gốc, tên gói đều của gói rẻ nhất); `category` gồm danh mục con; `sort` = `newest` (mặc định) \| `price_asc` \| `price_desc` \| `relevance` (khi có `q`); `pageSize` mặc định 12, tối đa 100 |
-| `GET /api/products/search?q=` | Tìm không dấu, khớp tiền tố, xếp theo độ liên quan; nhận cùng bộ lọc |
-| `GET /api/products/{slug}` | Chi tiết + gói đang bán + breadcrumb; sản phẩm ẩn/đã xoá ⇒ 404 `catalog.product_not_found` |
-
-Danh sách trả `{ items, page, pageSize, total, totalPages }`. Lỗi là ProblemDetails có `code`
-(`catalog.invalid_query` kèm `errors` theo từng tham số, `catalog.category_not_found`, `catalog.search_query_required`).
-Thiết kế và phân tích schema: [`docs/database/catalog-schema.md`](docs/database/catalog-schema.md).
-
-## Dữ liệu demo (PR-5, ADR-010)
-
-```bash
-# Máy dev
-dotnet run --project server/server.csproj -- --seed-demo --dry-run   # xem trước, không ghi
-dotnet run --project server/server.csproj -- --seed-demo
-
-# VPS (user deploy, trong ~/dxtechs-server) — chạy bằng image API đang chạy, role dxtechs_app
-C="docker compose -p dxtechs-server --env-file .env -f src/docker-compose.prod.yml"
-export API_TAG=$(docker inspect -f '{{.Config.Image}}' dxtechs-server-api-1 | cut -d: -f2)
-$C run --rm --no-deps api --seed-demo --dry-run
-$C run --rm --no-deps api --seed-demo
-```
-
-Chỉ thêm danh mục/sản phẩm còn thiếu (theo slug); không ghi đè chỉnh sửa của admin, không khôi phục sản phẩm đã xoá.
-Không bao giờ tự chạy khi API khởi động.
-
-## Xác thực (ADR-012, PR-8)
-
-| Method · Path | Xác thực | Kết quả |
-|---|---|---|
-| `POST /api/auth/register` `{email, password, fullName}` | — | 201 `{accessToken, tokenType, expiresAt, user}` + cookie `__Secure-dxt_rt` |
-| `POST /api/auth/login` `{email, password}` | — | 200 như trên · 401 `auth.invalid_credentials` · 423 `auth.locked` |
-| `POST /api/auth/refresh` | cookie + header `Origin` | 200 token mới + cookie mới · 401 · 409 `auth.refresh_conflict` (thử lại) |
-| `POST /api/auth/logout` | cookie + `Origin` | 204, xoá cookie |
-| `GET /api/me` | Bearer | hồ sơ |
-| `PUT /api/me/password` `{currentPassword, newPassword}` | Bearer | 200 phiên mới; mọi phiên khác bị thu hồi |
-| `POST /api/me/logout-all` | Bearer | 204 |
-| `GET /api/admin/ping` | Bearer, policy Admin | 200 / 403 |
-
-Client gọi `/api/auth/*` với `credentials: 'include'`. Access token sống 15 phút, giữ trong bộ nhớ (không `localStorage`).
-Production cần `AUTH_SIGNING_KEY` trong `~/dxtechs-server/.env` (tạo: `openssl rand -base64 48`) — thiếu thì deploy dừng
-trước khi thay container. Xoay khoá: chuyển khoá cũ sang `AUTH_SIGNING_KEY_PREVIOUS`, đặt khoá mới, deploy; sau 15 phút xoá khoá cũ.
-
-## Tạo tài khoản admin (`--create-admin`, ADR-012)
-
-Không có mật khẩu mặc định. Mật khẩu **nhập từ bàn phím** (ẩn ký tự, hỏi 2 lần) — không bao giờ đưa vào tham số
-dòng lệnh (lộ trong shell history và `ps`). Email đã có tài khoản ⇒ lỗi, không tự nâng quyền.
-
-```bash
-# VPS (user deploy, trong ~/dxtechs-server) — biến C và API_TAG như mục trên
-$C run --rm --no-deps api --create-admin admin@dxtechs.com --name "Nguyễn Đình Nam"
-# Mật khẩu admin (≥ 10 ký tự): ********
-# Nhập lại mật khẩu: ********
-# create-admin: đã tạo admin admin@dxtechs.com (id 01a2…).
-```
-
-Quy tắc mật khẩu (NIST SP 800-63B): 10–128 ký tự, cho phép dấu tiếng Việt và khoảng trắng, không bắt buộc ký tự
-đặc biệt; từ chối mật khẩu phổ biến và mật khẩu chứa phần trước `@` của email. Mã thoát: 0 thành công, 1 lỗi, 2 sai cú pháp.
-
-## Biên tập viên (`--set-role`, ADR-015 §4)
-
-Role: `customer` (tự đăng ký) · `editor` (quản lý nội dung, **không** thấy đơn hàng/thanh toán/key/người dùng) · `admin`.
-Người được cấp quyền **tự đăng ký tài khoản trước** trên web (mật khẩu chỉ họ biết), sau đó admin chạy:
-
-```bash
-$C run --rm --no-deps api --set-role bientap@dxtechs.com editor
-# set-role: bientap@dxtechs.com customer → editor (token cũ hết quyền ngay; lần làm mới phiên kế tiếp nhận role mới).
-$C run --rm --no-deps api --set-role bientap@dxtechs.com customer   # thu hồi quyền
-```
-
-Đổi role xoay security stamp ⇒ token đang dùng mất quyền admin/content ngay (không chờ 15 phút). Không hạ được admin
-đang hoạt động cuối cùng. Mã thoát: 0 thành công (kể cả không đổi gì), 1 lỗi, 2 sai cú pháp.
-
-## Nội dung web (`--seed-content`, ADR-015, CT-1)
-
-Nạp tin tức, giải pháp, đào tạo, tài nguyên, thuật ngữ đang gắn cứng ở web vào schema `content` — **giữ nguyên slug**
-(URL không đổi), bài được đăng ngay, tác giả = admin tạo sớm nhất (chạy `--create-admin` trước). Chạy lại chỉ thêm cái
-còn thiếu: không ghi đè bài biên tập viên đã sửa, không hồi sinh bài đã xoá. Một transaction: lỗi ⇒ không ghi gì.
-
-```bash
-$C run --rm --no-deps api --seed-content --dry-run   # xem trước con số, không ghi
-$C run --rm --no-deps api --seed-content
-# seed-content từ DXTechs@1c90ff8: chủ đề +9 (bỏ qua 0), bài +119 (bỏ qua 0), tác giả admin@dxtechs.com
-```
-
-Dữ liệu nằm trong `server/Modules/Content/Seeding/content-seed.json`, sinh lại từ repo client bằng
-`node --experimental-strip-types --no-warnings tools/content-export/export-content.mjs <repo-client> > server/Modules/Content/Seeding/content-seed.json`.
-Ảnh bìa vẫn là URL ngoài (`cover_image_url`) cho tới CT-3 (nhập vào thư viện ảnh). Web chưa đọc từ API cho tới CT-C1.
-
-## API nội dung công khai (ADR-015, CT-2)
-
-Chỉ bài **đã đăng** (`status = published` và `published_at <= now`) — bản nháp, lưu trữ, hẹn giờ chưa tới giờ đều 404.
-GET trả `Cache-Control: public, max-age=60` ⇒ bài mới đăng hiện trên web sau tối đa 1 phút. `type`: `news · solution · training · resource · glossary · page`.
-
-| Method · Path | Kết quả |
-|---|---|
-| `GET /api/content/topics?type=solution` | Cây chủ đề + các trang cấp 1 (ý chính, ghi chú nổi bật, hạng mục con) — đủ để web dựng menu, không cần gọi từng trang |
-| `GET /api/content/posts?type=news&topic=&q=&cursor=&limit=&sort=&include=` | Mới nhất trước + `nextCursor`; `topic` gồm chủ đề con; `q` tìm không dấu cả chữ trong khối; `sort=order` theo thứ tự biên tập; `include=blocks` kèm khối nội dung (thẻ thuật ngữ, sách, tài liệu) |
-| `GET /api/content/posts/{type}/{slug}` | Chi tiết: khối nội dung, ý chính, breadcrumb, trang cha/con, ảnh. Slug cũ ⇒ **301**. Trang cha chưa đăng ⇒ hạng mục con cũng 404 |
-| `GET /api/content/featured?type=training&limit=6` | Bài nổi bật (thẻ trang chủ) |
-| `GET /api/content/courses/{slug}/sessions` | Lịch khai giảng còn mở/đã đủ chỗ từ hôm nay (giờ Việt Nam) |
-| `POST /api/content/leads` | Đăng ký tư vấn/khoá học: 202 · 400 thiếu/sai · 422 chưa mở · 429 quá 5 lần/giờ/IP |
-| `GET /api/content/sitemap.xml` | Trang tĩnh + bài có trang riêng + chủ đề + sản phẩm đang bán |
-
-**Form lead đóng mặc định**: `CONTENT_LEADS_CONSENT_VERSION` trong `.env` trống ⇒ 422 `content.leads_unavailable`. Khi pháp chế duyệt
-văn bản đồng ý (NĐ 13/2023), đặt mã phiên bản (ví dụ `2026-12-v1`) — mỗi lead lưu kèm phiên bản + thời điểm đồng ý. Lọc bot rẻ:
-trường bẫy `website` và `elapsedMs` < 3 giây ⇒ trả 202 nhưng không ghi.
-
-## API quản trị nội dung (ADR-015, CT-3a)
-
-Policy `content`: **editor hoặc admin** đang hoạt động (editor không vào được API đơn hàng/thanh toán/người dùng).
-Chống ghi đè: GET trả `ETag`; mọi thao tác sửa bài/chủ đề gửi `If-Match: <ETag>` — thiếu ⇒ 400 `content.if_match_required`,
-đã có người sửa ⇒ 409 `content.edit_conflict` (tải lại rồi sửa tiếp).
-
-| Method · Path | Ghi chú |
-|---|---|
-| `GET /api/admin/content/posts?type=&status=&topicId=&q=&cursor=` · `GET …/posts/{id}` | Gồm cả nháp; sửa gần nhất trước |
-| `POST /api/admin/content/posts` `{type, slug, content}` | Tạo **nháp** + revision đầu. Slug cố định (đổi bằng thao tác riêng) |
-| `PUT …/posts/{id}` | Lưu nội dung (khối được kiểm theo danh sách trắng, ảnh phải tồn tại) ⇒ revision mới |
-| `POST …/{id}/publish` `{publishedAt?}` · `…/unpublish` · `…/archive` | `publishedAt` tương lai = hẹn giờ |
-| `PUT …/{id}/slug` `{slug}` | Slug cũ ⇒ 301 trên web; đổi về slug cũ thì lấy lại URL |
-| `GET …/{id}/revisions` · `POST …/{id}/revisions/{rev}/restore` | 50 bản gần nhất; khôi phục cũng tạo một bản mới |
-| `DELETE …/posts/{id}` | Xoá mềm; trang còn hạng mục con ⇒ 409 |
-| `GET/POST /api/admin/content/topics` · `PUT/DELETE …/topics/{id}` | Chặn vòng cha–con; chủ đề còn bài/chủ đề con ⇒ 409 (tắt thay vì xoá) |
-| `GET/POST /api/admin/content/courses/{postId}/sessions` · `PUT …/sessions/{id}` | Lịch khai giảng |
-| `GET /api/admin/content/leads?status=&cursor=` · `PUT …/leads/{id}` `{status, note}` | Hàng chờ đăng ký tư vấn |
-
-Job `ContentMaintenance` mỗi ngày: giữ 50 revision/bài; ẩn danh hoá lead quá 24 tháng (xoá tên, liên hệ, nội dung, IP).
-
-**Ảnh (CT-3b)**: `POST /api/admin/content/media` (multipart `file`, `alt`) · `GET …/media?cursor=` · `DELETE …/media/{id}`.
-Chỉ JPEG/PNG/WebP **theo nội dung file** (không tin đuôi/Content-Type), ≤ 5 MB, ≤ 6000×6000 px. Metadata (EXIF, GPS, XMP, IPTC,
-comment) bị bỏ trước khi lưu — **ảnh điện thoại mất thông tin xoay**, cần xoay đúng trước khi tải. Ảnh trùng nội dung ⇒ 200 trả ảnh đã có.
-Ảnh đang được bài dùng ⇒ xoá bị chặn (409). Lần đầu trên VPS (root, sau khi deploy CT-3b):
-
-```bash
-cd /home/deploy/dxtechs-server/src/deploy/vps && bash ct3-media.sh
-# Mong đợi: ảnh thử 200 + image/png + nosniff · .svg 404 · /media/ 404 · /sitemap.xml 200 · / 200
-```
-Ảnh được sao lưu cùng DB (tar mã hoá GPG ra kho ngoài) khi backup có `OFFSITE`.
-
-## Đơn hàng & giỏ hàng (Phase 3: PR-10, PR-11)
-
-| Method · Path | Xác thực | Kết quả |
-|---|---|---|
-| `POST /api/cart/quote` | — (60/phút/IP) | Báo giá: giá, tồn, tổng do server tính; trạng thái từng dòng |
-| `POST /api/orders` + header `Idempotency-Key` | Bearer (10/giờ/IP) | 201 đơn mới + hướng dẫn chuyển khoản VietQR (hạn 30 phút) · 200 nếu gửi lại cùng khoá · 409 hết hàng / quá 3 đơn chờ · 422 chưa cấu hình tài khoản nhận tiền |
-| `GET /api/orders/{code}` | Bearer, chủ đơn | Chi tiết + dòng thời gian; key rõ khi đơn `fulfilled`; đơn người khác ⇒ 404 |
-| `POST /api/orders/{code}/cancel` | Bearer, chủ đơn | Huỷ đơn chờ thanh toán, key về kho |
-| `GET /api/me/orders?cursor=` | Bearer | “Đơn của tôi”, mới nhất trước |
-
-Job nền `OrderExpiry` chạy mỗi phút: huỷ đơn quá hạn (lý do `expired`), trả key về kho.
-
-## License key (ADR-014, PR-11)
-
-**Khoá mã hoá** — bắt buộc trong `.env` trước khi deploy PR-11 (thiếu ⇒ `docker compose` dừng trước khi thay container):
-```bash
-cd ~/dxtechs-server && cp .env .env.bak-$(date +%F)
-printf '\nLICENSE_ENC_KEY_V1=%s\nLICENSE_HMAC_KEY=%s\n' "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" >> .env
-grep -c '^LICENSE_' .env      # 2 — KHÔNG cat .env
-```
-Khoá **không** nằm trong backup DB: chép hai giá trị sang **2 nơi tách biệt** (trình quản lý mật khẩu + nơi công ty chỉ định)
-trước khi nhập key thật. Mất khoá = mọi key trong kho không giải mã được.
-
-**Nhập key** (mỗi dòng một key; dòng trống và dòng `#` bị bỏ qua; trùng được đếm và bỏ qua; không in key):
-```bash
-$C run --rm --no-deps -T api --import-keys <SKU> --note "Hoá đơn NPP số …" --dry-run < keys.txt   # thử
-$C run --rm --no-deps -T api --import-keys <SKU> --note "Hoá đơn NPP số …" < keys.txt             # thật
-shred -u keys.txt
-```
-
-**Tài khoản nhận tiền** (công khai, tuỳ chọn tới khi có tài khoản): `PAYMENTS_BANK_BIN`, `PAYMENTS_BANK_NAME`,
-`PAYMENTS_ACCOUNT_NUMBER`, `PAYMENTS_ACCOUNT_NAME` trong `.env`. Để trống ⇒ `POST /api/orders` trả 422 `sales.ordering_unavailable`.
-
-## Webhook SePay (ADR-013, PR-12)
-
-`POST /api/payments/webhooks/sepay` — SePay gọi khi tài khoản nhận tiền. Kiểm **IP nguồn** (danh sách SePay công bố,
-`Payments:Sepay:AllowedIps`), **chữ ký** HMAC-SHA256 trên raw body + **timestamp** ±5 phút; ghi hộp thư `webhook_events` trước rồi
-xử lý trong một transaction: ghi `payments` → đơn `paid` → giao key → `fulfilled`. Trả 200 `{"success":true}` (kể cả gửi trùng),
-401 sai chữ ký/IP/timestamp (lưu làm bằng chứng, tối đa 1.000/ngày), 500 ⇒ SePay gửi lại + job `WebhookMaintenance` xử lý lại mỗi phút.
-
-| Tình huống | `match_status` | Đơn |
-|---|---|---|
-| Đúng mã, đủ tiền | `matched` | `fulfilled` (có dòng account/manual ⇒ `paid`) |
-| Thừa tiền | `overpaid` | như trên — hoàn phần thừa |
-| Thiếu tiền | `underpaid` | giữ nguyên |
-| Không có mã / mã lạ | `no_order_code` / `unknown_order` | — |
-| Đơn đã trả / huỷ không phải do hết hạn / quá 24 giờ | `order_not_payable` | giữ nguyên — hoàn tiền |
-| Đến muộn ≤ 24 giờ, còn key | `matched`/`overpaid` | mở lại ⇒ `fulfilled` (`late_payment`) |
-| Đến muộn, hết key | `late_no_stock` | `cancelled` — hoàn tiền |
-
-Admin xem khoản lệch: `GET /api/admin/payments/unresolved`.
-
-**Bật trên production** (khi có tài khoản SePay): SePay → Webhooks → URL `https://api.dxtechs.com/api/payments/webhooks/sepay`,
-xác thực **HMAC-SHA256** → chép Secret Key, gõ trực tiếp trên VPS: `printf '\nPAYMENTS_SEPAY_WEBHOOK_SECRET=%s\n' '<secret>' >> .env`
-(hoặc `nano .env`), cùng 4 biến `PAYMENTS_BANK_*`/`PAYMENTS_ACCOUNT_*` → chạy lại job Deploy. Chưa có secret ⇒ endpoint trả 404.
-
-## Quy ước route
-
-Mọi controller dùng tiền tố `api/`, ví dụ `[Route("api/[controller]")]`. Nginx trên VPS chỉ chuyển
-`/api/*` vào container, nên route thiếu tiền tố sẽ không gọi được từ trình duyệt.
-
-## Migration (EF Core)
-
-```bash
-dotnet tool run dotnet-ef migrations add <Module>_<TenMigration> --project server/server.csproj \
-  --output-dir Infrastructure/Persistence/Migrations
-dotnet tool run dotnet-ef database update --project server/server.csproj   # áp vào DB local
-```
-
-Commit cả thư mục `server/Infrastructure/Persistence/Migrations/` và đính kèm SQL
-(`dotnet tool run dotnet-ef migrations script --project server/server.csproj`) vào PR để review. Khi deploy, service `migrate` trong `docker-compose.prod.yml`
-chạy migrations bundle **trước** khi khởi động API; migration lỗi thì API cũ vẫn chạy và job deploy báo đỏ.
-
-File SQL để review đặt ở `docs/migrations/<tên migration>.sql`
-(`dotnet tool run dotnet-ef migrations script <trước> <sau> --project server/server.csproj -o docs/migrations/...`).
-
-Quy tắc: migration phải tương thích ngược với code đang chạy (thêm cột nullable/bảng mới trước,
-xoá/đổi tên cột ở một lần deploy sau), vì API cũ vẫn phục vụ cho tới khi API mới sẵn sàng.
-
-## Role database (ADR-009)
-
-| Role | Dùng bởi | Quyền |
-|---|---|---|
-| `POSTGRES_USER` | postgres, `db-roles`, backup/admin | superuser |
-| `dxtechs_owner` | `migrate` | chủ database, tạo/sửa schema và bảng |
-| `dxtechs_app` | `api` | chỉ SELECT/INSERT/UPDATE/DELETE |
-
-Service `db-roles` chạy `deploy/postgres/roles.sql` (idempotent) trước `migrate` ở mọi lần deploy.
-`.env` trên VPS cần thêm `DB_OWNER_PASSWORD` và `DB_APP_PASSWORD` (`openssl rand -hex 24`).
-Migration **không** được chứa lệnh cần superuser (ví dụ `CREATE EXTENSION`) — thêm vào `roles.sql`.
-Kiểm thử: `PGHOST=... PGUSER=<superuser> PGPASSWORD=... .github/scripts/test-db-roles.sh`.
-
-## Deploy & rollback
-
-Merge vào `main` → GitHub Actions build, tải mã nguồn lên VPS và chạy
-`docker compose -f docker-compose.prod.yml up -d --build` với image gắn tag = 7 ký tự đầu của commit.
-VPS giữ 5 tag gần nhất của mỗi image.
-
-Rollback API về một bản trước (trên VPS, user `deploy`):
+Rollback API về tag còn giữ (sau khi đã đánh giá tương thích schema, trên VPS bằng user `deploy`):
 
 ```bash
 cd ~/dxtechs-server
-docker image ls dxtechs-api                     # xem các tag còn giữ
+docker image ls dxtechs-api
 API_TAG=<tag> docker compose -p dxtechs-server --env-file .env \
   -f src/docker-compose.prod.yml up -d --no-build api
 ```
 
-Rollback chỉ đổi code API, **không** đảo ngược migration đã chạy.
+## 11. Thao tác production dành cho operator
+
+Các lệnh dưới đây chỉ chạy trên VPS bằng tài khoản `deploy`, sau khi đã xác nhận environment/release đúng. Không chạy bằng database/API production từ máy cá nhân. Mọi secret nhập hoặc sửa trực tiếp theo quy trình được duyệt; không đưa secret vào command argument, shell history, chat hoặc log.
+
+Ví dụ lấy compose command và tag đang chạy:
+
+```bash
+cd ~/dxtechs-server
+C="docker compose -p dxtechs-server --env-file .env -f src/docker-compose.prod.yml"
+export API_TAG=$(docker inspect -f '{{.Config.Image}}' dxtechs-server-api-1 | cut -d: -f2)
+```
+
+### Admin, editor và seed
+
+```bash
+# Tạo admin đầu tiên; command cần TTY để nhập mật khẩu ẩn 2 lần.
+$C run --rm --no-deps api --create-admin admin@dxtechs.com --name "Quản trị viên"
+
+# Người dùng tự đăng ký trước trên website; sau đó cấp/thu hồi role.
+$C run --rm --no-deps api --set-role editor@dxtechs.com editor
+$C run --rm --no-deps api --set-role editor@dxtechs.com customer
+
+# Seed luôn thử dry-run trước. Seed thêm phần thiếu, không reset/ghi đè nội dung đã biên tập.
+$C run --rm --no-deps api --seed-demo --dry-run
+$C run --rm --no-deps api --seed-demo
+$C run --rm --no-deps api --seed-content --dry-run
+$C run --rm --no-deps api --seed-content
+```
+
+`--seed-content` cần có admin trước và nạp bài/chủ đề từ `Modules/Content/Seeding/content-seed.json`. Seed không tự chạy khi API khởi động.
+
+### License keys
+
+License encryption keys/HMAC key phải tồn tại và được backup tách khỏi DB trước khi nhập key thật. Thiếu cấu hình bắt buộc thì API production không khởi động; mất encryption key có thể khiến key trong DB không giải mã được.
+
+```bash
+# keys.txt: một license key mỗi dòng. Dry-run không ghi dữ liệu.
+$C run --rm --no-deps -T api --import-keys SKU --note "Hoá đơn NPP" --dry-run < keys.txt
+$C run --rm --no-deps -T api --import-keys SKU --note "Hoá đơn NPP" < keys.txt
+shred -u keys.txt
+```
+
+Chỉ chạy sau khi kiểm tra SKU, nguồn key và quyền truy cập file; command chỉ in số lượng/dòng lỗi, không in key rõ. Không lưu file key trong repo, image hoặc thư mục dùng chung.
+
+### Payments, Content và media
+
+- Tài khoản ngân hàng là thông tin công khai hiển thị trên trang thanh toán; đặt `PAYMENTS_BANK_BIN`, `PAYMENTS_BANK_NAME`, `PAYMENTS_ACCOUNT_NUMBER`, `PAYMENTS_ACCOUNT_NAME`. Để trống thì tạo đơn trả 422.
+- Webhook SePay chỉ bật khi đã cấu hình `PAYMENTS_SEPAY_WEBHOOK_SECRET` và dashboard SePay trỏ tới `https://api.dxtechs.com/api/payments/webhooks/sepay`. API kiểm IP, HMAC-SHA256 và timestamp; endpoint trả 404 khi chưa bật. Không gõ secret vào lệnh `printf` có secret literal.
+- `CONTENT_LEADS_CONSENT_VERSION` chỉ đặt sau khi nội dung đồng ý được duyệt; để trống thì website không nhận lead.
+- Media production cần quyền ghi cho user container ở host mount. Sau deploy CT-3 media, script kiểm tra thiết lập là `deploy/vps/ct3-media.sh`; vận hành theo [VPS runbook](deploy/vps/README.md).
+
+Sau thay đổi `.env`, triển khai theo pipeline đã duyệt và kiểm tra `/api/health/ready`; không restart API bằng tay trước khi xác nhận cấu hình.
+
+## 12. Thêm use case mới
+
+1. Xác định module sở hữu nghiệp vụ và schema; xem ADR/schema hiện hữu trước khi sửa.
+2. Thêm DTO/handler trong `Features/`, giữ controller mỏng và trả lỗi qua `Result<T>`.
+3. Thêm/đổi entity mapping trong `Persistence/`, tạo migration và SQL review.
+4. Nếu module khác cần dùng, khai báo interface/DTO tối thiểu ở `Contracts/`; không tham chiếu Domain/Features nội bộ của module kia.
+5. Đăng ký DI trong `XxxModule.AddXxxModule`; route/controller trong `Api/`; policy explicit và mặc định phải yêu cầu đăng nhập.
+6. Viết unit test cho quy tắc nghiệp vụ, integration test cho HTTP, DB constraints và transaction/concurrency.
+7. Cập nhật [module-data-flows](docs/server-data-flows.md), endpoint README và ADR khi có thay đổi kiến trúc/contract.
+
+Xem [onboarding](docs/server-onboarding.md) cho lộ trình đọc code và các tình huống thực hành đầu tiên.
