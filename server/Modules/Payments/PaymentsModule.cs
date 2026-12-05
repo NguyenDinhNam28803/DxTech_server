@@ -30,6 +30,10 @@ public static class PaymentsModule
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<WebhookProcessor>(), sp.GetRequiredService<IOptions<SepayOptions>>(),
             sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SepayWebhookHandler>>()));
 
+        services.AddOptions<Features.Admin.AdminPaymentsOptions>()
+            .Bind(configuration.GetSection(Features.Admin.AdminPaymentsOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddScoped<Contracts.IPaymentLedger, Features.Admin.PaymentLedger>();
         services.AddScoped(sp => new Features.Admin.ResolvePaymentHandler(
             sp.GetRequiredService<Infrastructure.Persistence.AppDbContext>(), sp.GetRequiredService<TimeProvider>()));

@@ -110,12 +110,19 @@ public class ContentSeedTests : IAsyncLifetime
         await using AppDbContext db = Context();
 
         // "Đối chiếu phiên bản Windows" nằm trong một mục danh sách của bài hướng dẫn cài đặt, không ở tiêu đề/tóm tắt.
+        // Chỉ khẳng định bài đó được tìm thấy: file seed còn được bổ sung bài mới, bài khác chứa đủ 4 từ này cũng là kết quả đúng.
         List<string> hits = await db.Set<Post>()
             .Where(p => EF.Property<NpgsqlTypes.NpgsqlTsVector>(p, PostConfiguration.SearchVector)
                 .Matches(EF.Functions.PlainToTsQuery("simple", "doi chieu phien ban windows")))
             .Select(p => p.Slug).ToListAsync();
 
-        Assert.Equal(["cach-cai-dat-phan-mem-ban-quyen"], hits);
+        Assert.Contains("cach-cai-dat-phan-mem-ban-quyen", hits);
+        Post guide = await db.Set<Post>().SingleAsync(p => p.Slug == "cach-cai-dat-phan-mem-ban-quyen");
+        Assert.DoesNotContain("đối chiếu", $"{guide.Title} {guide.Excerpt}", StringComparison.OrdinalIgnoreCase); // từ chỉ có trong khối
+
+        // Đối chứng: từ không có trong bài nào ⇒ không có kết quả (tránh test luôn đúng nếu vector rỗng khớp mọi thứ).
+        Assert.False(await db.Set<Post>().AnyAsync(p => EF.Property<NpgsqlTypes.NpgsqlTsVector>(p, PostConfiguration.SearchVector)
+            .Matches(EF.Functions.PlainToTsQuery("simple", "zqxwv"))));
     }
 
     [Fact]

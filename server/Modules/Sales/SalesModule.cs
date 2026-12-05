@@ -22,7 +22,8 @@ public static class SalesModule
 
     public static IServiceCollection AddSalesModule(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<SalesOptions>().Bind(configuration.GetSection(SalesOptions.SectionName));
+        services.AddOptions<SalesOptions>().Bind(configuration.GetSection(SalesOptions.SectionName))
+            .ValidateDataAnnotations().ValidateOnStart(); // PR-25b: hạn mức xuất ≤ 0 ⇒ chặn ngay khi khởi động
 
         // Constructor internal (nhận interface của module khác) ⇒ đăng ký tường minh như Identity.
         services.AddScoped(sp => new QuoteCartHandler(
@@ -37,16 +38,20 @@ public static class SalesModule
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<IPaymentInstructions>(),
             sp.GetRequiredService<TimeProvider>()));
         services.AddScoped(sp => new ListMyOrdersHandler(sp.GetRequiredService<AppDbContext>()));
+        services.AddScoped<Contracts.IOrderActivity>(sp => new OrderActivity(sp.GetRequiredService<AppDbContext>()));
         services.AddScoped<Contracts.IOrderPayments>(sp => new OrderPayments(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<ILogger<OrderPayments>>()));
 
         services.AddScoped(sp => new Features.Admin.SalesOverviewHandler(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>(), sp.GetRequiredService<IPaymentLedger>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<Catalog.Contracts.IVariantDirectory>(), sp.GetRequiredService<TimeProvider>()));
         services.AddScoped(sp => new Features.Admin.AdminOrdersHandler(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<IPaymentLedger>(),
             sp.GetRequiredService<TimeProvider>()));
         services.AddScoped(sp => new Features.Admin.AdminCustomersHandler(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>()));
+        services.AddScoped(sp => new Features.Admin.AdminExportHandler(
+            sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>(), sp.GetRequiredService<Audit.Contracts.IAdminAudit>(),
+            sp.GetRequiredService<IOptions<SalesOptions>>(), sp.GetRequiredService<TimeProvider>()));
 
         services.AddSingleton<OrderExpiry>();
         services.AddHostedService(sp => sp.GetRequiredService<OrderExpiry>());

@@ -4223,6 +4223,3611 @@
      ]
     }
    ]
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "the-pragmatic-programmer",
+   "title": "The Pragmatic Programmer (20th Anniversary Edition)",
+   "excerpt": "Những thói quen nghề nghiệp của lập trình viên giỏi: DRY, tính trực giao, tự động hoá, kiểm thử và chịu trách nhiệm với mã nguồn mình viết.",
+   "label": "Lập trình chuyên nghiệp",
+   "keyPoints": [],
+   "sortOrder": 10,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: David Thomas, Andrew Hunt · ~350 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Những thói quen nghề nghiệp của lập trình viên giỏi: DRY, tính trực giao, tự động hoá, kiểm thử và chịu trách nhiệm với mã nguồn mình viết."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=The+Pragmatic+Programmer+David+Thomas"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "refactoring-improving-the-design-of-existing-code",
+   "title": "Refactoring: Improving the Design of Existing Code",
+   "excerpt": "Danh mục kỹ thuật tái cấu trúc mã an toàn theo từng bước nhỏ, kèm cách nhận biết \"mùi mã\" và giữ hệ thống chạy đúng trong lúc sửa.",
+   "label": "Lập trình chuyên nghiệp",
+   "keyPoints": [],
+   "sortOrder": 11,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Martin Fowler · ~450 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Danh mục kỹ thuật tái cấu trúc mã an toàn theo từng bước nhỏ, kèm cách nhận biết \"mùi mã\" và giữ hệ thống chạy đúng trong lúc sửa."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=Refactoring+Martin+Fowler"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "clean-architecture",
+   "title": "Clean Architecture",
+   "excerpt": "Nguyên tắc tách tầng, hướng phụ thuộc và ranh giới module để phần mềm dễ thay đổi khi nghiệp vụ và công nghệ thay đổi.",
+   "label": "Kiến trúc & Kỹ thuật",
+   "keyPoints": [],
+   "sortOrder": 12,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Robert C. Martin · ~430 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nguyên tắc tách tầng, hướng phụ thuộc và ranh giới module để phần mềm dễ thay đổi khi nghiệp vụ và công nghệ thay đổi."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=Clean+Architecture+Robert+C.+Martin"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "domain-driven-design",
+   "title": "Domain-Driven Design: Tackling Complexity in the Heart of Software",
+   "excerpt": "Mô hình hoá nghiệp vụ phức tạp bằng ngôn ngữ chung, bounded context và aggregate — nền tảng của nhiều kiến trúc modular hiện nay.",
+   "label": "Kiến trúc & Kỹ thuật",
+   "keyPoints": [],
+   "sortOrder": 13,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Eric Evans · ~560 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mô hình hoá nghiệp vụ phức tạp bằng ngôn ngữ chung, bounded context và aggregate — nền tảng của nhiều kiến trúc modular hiện nay."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=Domain-Driven+Design+Eric+Evans"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "fundamentals-of-software-architecture",
+   "title": "Fundamentals of Software Architecture",
+   "excerpt": "Tổng quan các kiểu kiến trúc (layered, modular monolith, microservices, event-driven…) và cách cân nhắc đánh đổi khi chọn.",
+   "label": "Kiến trúc & Kỹ thuật",
+   "keyPoints": [],
+   "sortOrder": 14,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Mark Richards, Neal Ford · ~430 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tổng quan các kiểu kiến trúc (layered, modular monolith, microservices, event-driven…) và cách cân nhắc đánh đổi khi chọn."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=Fundamentals+of+Software+Architecture+Mark+Richards"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "building-microservices",
+   "title": "Building Microservices (2nd Edition)",
+   "excerpt": "Khi nào nên và không nên tách microservice, cách chia ranh giới dịch vụ, triển khai, giám sát và chuyển đổi dần từ monolith.",
+   "label": "Kiến trúc & Kỹ thuật",
+   "keyPoints": [],
+   "sortOrder": 15,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Sam Newman · ~600 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Khi nào nên và không nên tách microservice, cách chia ranh giới dịch vụ, triển khai, giám sát và chuyển đổi dần từ monolith."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=Building+Microservices+Sam+Newman"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "accelerate",
+   "title": "Accelerate: The Science of Lean Software and DevOps",
+   "excerpt": "Kết quả nghiên cứu nhiều năm về hiệu quả đội phần mềm và bốn chỉ số DORA: tần suất triển khai, thời gian đưa thay đổi lên, tỉ lệ lỗi và thời gian khôi phục.",
+   "label": "Vận hành & DevOps",
+   "keyPoints": [],
+   "sortOrder": 16,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Nicole Forsgren, Jez Humble, Gene Kim · ~290 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Kết quả nghiên cứu nhiều năm về hiệu quả đội phần mềm và bốn chỉ số DORA: tần suất triển khai, thời gian đưa thay đổi lên, tỉ lệ lỗi và thời gian khôi phục."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=Accelerate+Nicole+Forsgren"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "the-phoenix-project",
+   "title": "The Phoenix Project",
+   "excerpt": "Tiểu thuyết về một dự án CNTT bên bờ thất bại, giải thích tư duy DevOps và \"ba con đường\" qua câu chuyện dễ đọc.",
+   "label": "Vận hành & DevOps",
+   "keyPoints": [],
+   "sortOrder": 17,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Gene Kim, Kevin Behr, George Spafford · ~430 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tiểu thuyết về một dự án CNTT bên bờ thất bại, giải thích tư duy DevOps và \"ba con đường\" qua câu chuyện dễ đọc."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=The+Phoenix+Project+Gene+Kim"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "team-topologies",
+   "title": "Team Topologies",
+   "excerpt": "Cách tổ chức đội ngũ theo luồng giá trị, giảm tải nhận thức và thiết kế cách các đội tương tác với nhau.",
+   "label": "Vận hành & DevOps",
+   "keyPoints": [],
+   "sortOrder": 18,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Matthew Skelton, Manuel Pais · ~240 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cách tổ chức đội ngũ theo luồng giá trị, giảm tải nhận thức và thiết kế cách các đội tương tác với nhau."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=Team+Topologies+Matthew+Skelton"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "dont-make-me-think-revisited",
+   "title": "Don't Make Me Think, Revisited",
+   "excerpt": "Sách nhập môn về khả năng sử dụng web và di động: thiết kế để người dùng không phải suy nghĩ, kèm cách tự kiểm thử với người dùng thật.",
+   "label": "Thiết kế & Trải nghiệm",
+   "keyPoints": [],
+   "sortOrder": 19,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Steve Krug · ~220 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sách nhập môn về khả năng sử dụng web và di động: thiết kế để người dùng không phải suy nghĩ, kèm cách tự kiểm thử với người dùng thật."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=Don%27t+Make+Me+Think%2C+Revisited+Steve+Krug"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "hooked-how-to-build-habit-forming-products",
+   "title": "Hooked: How to Build Habit-Forming Products",
+   "excerpt": "Mô hình bốn bước (kích hoạt, hành động, phần thưởng, đầu tư) giải thích vì sao người dùng quay lại sản phẩm — và các giới hạn đạo đức khi áp dụng.",
+   "label": "Quản trị sản phẩm",
+   "keyPoints": [],
+   "sortOrder": 20,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Nir Eyal · ~250 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mô hình bốn bước (kích hoạt, hành động, phần thưởng, đầu tư) giải thích vì sao người dùng quay lại sản phẩm — và các giới hạn đạo đức khi áp dụng."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=Hooked+Nir+Eyal"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/sach",
+   "parentSlug": null,
+   "slug": "the-mythical-man-month",
+   "title": "The Mythical Man-Month",
+   "excerpt": "Tác phẩm kinh điển về quản lý dự án phần mềm, nổi tiếng với nhận định thêm người vào dự án đang trễ sẽ làm nó trễ hơn.",
+   "label": "Quản trị dự án",
+   "keyPoints": [],
+   "sortOrder": 21,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác giả: Frederick P. Brooks Jr. · ~320 trang"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tác phẩm kinh điển về quản lý dự án phần mềm, nổi tiếng với nhận định thêm người vào dự án đang trễ sẽ làm nó trễ hơn."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Xem sách",
+     "href": "https://books.google.com/books?q=The+Mythical+Man-Month+Frederick+P.+Brooks+Jr."
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "nist-cybersecurity-framework-2-0",
+   "title": "NIST Cybersecurity Framework (CSF) 2.0",
+   "excerpt": "Khung quản trị rủi ro an ninh mạng gồm 6 chức năng (Govern, Identify, Protect, Detect, Respond, Recover), có hướng dẫn nhanh dành cho doanh nghiệp nhỏ.",
+   "label": "NIST",
+   "keyPoints": [],
+   "sortOrder": 10,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Khung quản trị rủi ro an ninh mạng gồm 6 chức năng (Govern, Identify, Protect, Detect, Respond, Recover), có hướng dẫn nhanh dành cho doanh nghiệp nhỏ."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: PDF + Web · Tiếng Anh · Miễn phí"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://www.nist.gov/cyberframework"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "cis-critical-security-controls",
+   "title": "CIS Critical Security Controls v8.1",
+   "excerpt": "Danh sách biện pháp bảo mật ưu tiên theo nhóm triển khai IG1–IG3; IG1 là mức \"vệ sinh an ninh mạng\" tối thiểu phù hợp doanh nghiệp nhỏ.",
+   "label": "Center for Internet Security",
+   "keyPoints": [],
+   "sortOrder": 11,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Danh sách biện pháp bảo mật ưu tiên theo nhóm triển khai IG1–IG3; IG1 là mức \"vệ sinh an ninh mạng\" tối thiểu phù hợp doanh nghiệp nhỏ."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: PDF · Tiếng Anh · Miễn phí (cần đăng ký)"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://www.cisecurity.org/controls"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "owasp-asvs",
+   "title": "OWASP Application Security Verification Standard (ASVS)",
+   "excerpt": "Bộ yêu cầu kiểm chứng bảo mật ứng dụng theo 3 cấp độ — dùng làm checklist khi thiết kế, review code và nghiệm thu phần mềm.",
+   "label": "OWASP Foundation",
+   "keyPoints": [],
+   "sortOrder": 12,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Bộ yêu cầu kiểm chứng bảo mật ứng dụng theo 3 cấp độ — dùng làm checklist khi thiết kế, review code và nghiệm thu phần mềm."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: PDF + Web · Tiếng Anh · Miễn phí"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://owasp.org/www-project-application-security-verification-standard/"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "owasp-cheat-sheet-series",
+   "title": "OWASP Cheat Sheet Series",
+   "excerpt": "Hơn trăm bảng tra ngắn gọn cho từng chủ đề: xác thực, lưu mật khẩu, chống SQL injection, quản lý phiên, bảo mật API…",
+   "label": "OWASP Foundation",
+   "keyPoints": [],
+   "sortOrder": 13,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hơn trăm bảng tra ngắn gọn cho từng chủ đề: xác thực, lưu mật khẩu, chống SQL injection, quản lý phiên, bảo mật API…"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: Web · Tiếng Anh · Miễn phí"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://cheatsheetseries.owasp.org/"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "cisa-secure-by-design",
+   "title": "Secure by Design — Nguyên tắc cho nhà phát triển phần mềm",
+   "excerpt": "Bộ nguyên tắc và tài liệu hướng dẫn đưa bảo mật thành yêu cầu từ khâu thiết kế: mặc định an toàn, MFA, loại bỏ lớp lỗi phổ biến.",
+   "label": "CISA",
+   "keyPoints": [],
+   "sortOrder": 14,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Bộ nguyên tắc và tài liệu hướng dẫn đưa bảo mật thành yêu cầu từ khâu thiết kế: mặc định an toàn, MFA, loại bỏ lớp lỗi phổ biến."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: PDF + Web · Tiếng Anh · Miễn phí"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://www.cisa.gov/securebydesign"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "aws-well-architected-framework",
+   "title": "AWS Well-Architected Framework",
+   "excerpt": "Sáu trụ cột thiết kế hệ thống đám mây: vận hành, bảo mật, độ tin cậy, hiệu năng, chi phí và bền vững — có bản PDF tải về.",
+   "label": "Amazon Web Services",
+   "keyPoints": [],
+   "sortOrder": 15,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sáu trụ cột thiết kế hệ thống đám mây: vận hành, bảo mật, độ tin cậy, hiệu năng, chi phí và bền vững — có bản PDF tải về."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: PDF + Web · Tiếng Anh · Miễn phí"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "azure-well-architected-framework",
+   "title": "Microsoft Azure Well-Architected Framework",
+   "excerpt": "Nguyên tắc và checklist thiết kế khối lượng công việc trên Azure theo năm trụ cột, kèm công cụ tự đánh giá.",
+   "label": "Microsoft",
+   "keyPoints": [],
+   "sortOrder": 16,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nguyên tắc và checklist thiết kế khối lượng công việc trên Azure theo năm trụ cột, kèm công cụ tự đánh giá."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: Web · Tiếng Anh · Miễn phí"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://learn.microsoft.com/en-us/azure/well-architected/"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "google-sre-books",
+   "title": "Bộ sách Site Reliability Engineering (đọc trực tuyến)",
+   "excerpt": "Các sách về SRE của Google — Site Reliability Engineering, The Site Reliability Workbook, Building Secure & Reliable Systems — đọc miễn phí trên web.",
+   "label": "Google",
+   "keyPoints": [],
+   "sortOrder": 17,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Các sách về SRE của Google — Site Reliability Engineering, The Site Reliability Workbook, Building Secure & Reliable Systems — đọc miễn phí trên web."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: Web · Tiếng Anh · Miễn phí"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://sre.google/books/"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "the-twelve-factor-app",
+   "title": "The Twelve-Factor App",
+   "excerpt": "12 nguyên tắc xây dựng ứng dụng dạng dịch vụ dễ triển khai và mở rộng: cấu hình qua biến môi trường, tiến trình không trạng thái, log là luồng sự kiện…",
+   "label": "Heroku / cộng đồng",
+   "keyPoints": [],
+   "sortOrder": 18,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "12 nguyên tắc xây dựng ứng dụng dạng dịch vụ dễ triển khai và mở rộng: cấu hình qua biến môi trường, tiến trình không trạng thái, log là luồng sự kiện…"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: Web · Nhiều ngôn ngữ (có tiếng Việt) · Miễn phí"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://12factor.net/"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "pro-git-book",
+   "title": "Pro Git (bản 2)",
+   "excerpt": "Sách đầy đủ về Git từ cơ bản đến nâng cao, phát hành theo giấy phép Creative Commons — tải PDF/EPUB miễn phí từ trang chính thức.",
+   "label": "Scott Chacon, Ben Straub",
+   "keyPoints": [],
+   "sortOrder": 19,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sách đầy đủ về Git từ cơ bản đến nâng cao, phát hành theo giấy phép Creative Commons — tải PDF/EPUB miễn phí từ trang chính thức."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: PDF / EPUB / Web · Tiếng Anh · Miễn phí"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://git-scm.com/book/en/v2"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "microsoft-product-terms",
+   "title": "Microsoft Product Terms — Điều khoản cấp phép sản phẩm",
+   "excerpt": "Nguồn chính thức về quyền sử dụng của từng sản phẩm Microsoft theo chương trình cấp phép (CSP, Volume Licensing…). Nên tra trước khi mua cho doanh nghiệp.",
+   "label": "Microsoft",
+   "keyPoints": [],
+   "sortOrder": 20,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nguồn chính thức về quyền sử dụng của từng sản phẩm Microsoft theo chương trình cấp phép (CSP, Volume Licensing…). Nên tra trước khi mua cho doanh nghiệp."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: Web · Tiếng Anh · Miễn phí"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://www.microsoft.com/licensing/terms/"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "luat-bao-ve-du-lieu-ca-nhan-2025",
+   "title": "Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15",
+   "excerpt": "Toàn văn luật có hiệu lực từ 01/01/2026, quy định quyền của chủ thể dữ liệu và nghĩa vụ của tổ chức thu thập, xử lý dữ liệu cá nhân.",
+   "label": "Cổng TTĐT Chính phủ",
+   "keyPoints": [],
+   "sortOrder": 21,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Toàn văn luật có hiệu lực từ 01/01/2026, quy định quyền của chủ thể dữ liệu và nghĩa vụ của tổ chức thu thập, xử lý dữ liệu cá nhân."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: PDF · Tiếng Việt · Văn bản pháp luật"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://chinhphu.vn/?pageid=27160&docid=214590&classid=1&typegroupid=3"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "resource",
+   "topicKey": "resource:tai-lieu/download",
+   "parentSlug": null,
+   "slug": "nghi-dinh-356-2025-nd-cp",
+   "title": "Nghị định 356/2025/NĐ-CP hướng dẫn Luật Bảo vệ dữ liệu cá nhân",
+   "excerpt": "Quy định chi tiết và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân, có hiệu lực từ 01/01/2026.",
+   "label": "Cổng TTĐT Chính phủ",
+   "keyPoints": [],
+   "sortOrder": 22,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Quy định chi tiết và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân, có hiệu lực từ 01/01/2026."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Định dạng: PDF · Tiếng Việt · Văn bản pháp luật"
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "cta",
+     "label": "Mở tài liệu",
+     "href": "https://vanban.chinhphu.vn/?pageid=27160&docid=216387"
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "eula",
+   "title": "EULA",
+   "excerpt": "Thoả thuận cấp phép giữa nhà phát hành và người dùng cuối, quy định được cài trên bao nhiêu thiết bị, được chuyển nhượng hay không và các giới hạn sử dụng.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 20,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "End-User License Agreement"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Thoả thuận cấp phép giữa nhà phát hành và người dùng cuối, quy định được cài trên bao nhiêu thiết bị, được chuyển nhượng hay không và các giới hạn sử dụng."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "retail-license",
+   "title": "Retail",
+   "excerpt": "Giấy phép mua lẻ cho cá nhân/doanh nghiệp nhỏ; với nhiều sản phẩm (như Windows) có thể chuyển sang máy khác sau khi gỡ khỏi máy cũ, tuỳ điều khoản của nhà phát hành.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 21,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Giấy phép bán lẻ (Full Packaged Product)"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Giấy phép mua lẻ cho cá nhân/doanh nghiệp nhỏ; với nhiều sản phẩm (như Windows) có thể chuyển sang máy khác sau khi gỡ khỏi máy cũ, tuỳ điều khoản của nhà phát hành."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "oem-license",
+   "title": "OEM",
+   "excerpt": "Giấy phép cài sẵn kèm máy mới của nhà sản xuất; thường gắn với phần cứng của máy đó và không chuyển được sang máy khác.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 22,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Original Equipment Manufacturer"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Giấy phép cài sẵn kèm máy mới của nhà sản xuất; thường gắn với phần cứng của máy đó và không chuyển được sang máy khác."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "volume-licensing",
+   "title": "Volume Licensing",
+   "excerpt": "Chương trình mua nhiều giấy phép cho tổ chức với một hợp đồng chung, quản lý tập trung; điều khoản cụ thể nằm trong tài liệu Product Terms của nhà phát hành.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 23,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cấp phép số lượng lớn"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Chương trình mua nhiều giấy phép cho tổ chức với một hợp đồng chung, quản lý tập trung; điều khoản cụ thể nằm trong tài liệu Product Terms của nhà phát hành."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "csp",
+   "title": "CSP",
+   "excerpt": "Chương trình của Microsoft cho phép đối tác bán và quản lý thuê bao dịch vụ đám mây (Microsoft 365, Azure…) cho khách hàng, thanh toán theo tháng hoặc năm.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 24,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cloud Solution Provider"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Chương trình của Microsoft cho phép đối tác bán và quản lý thuê bao dịch vụ đám mây (Microsoft 365, Azure…) cho khách hàng, thanh toán theo tháng hoặc năm."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "subscription-license",
+   "title": "Subscription",
+   "excerpt": "Trả phí theo kỳ (tháng/năm) để dùng phần mềm và nhận cập nhật; ngừng gia hạn thì mất quyền sử dụng hoặc chuyển về chế độ hạn chế.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 25,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Giấy phép thuê bao"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Trả phí theo kỳ (tháng/năm) để dùng phần mềm và nhận cập nhật; ngừng gia hạn thì mất quyền sử dụng hoặc chuyển về chế độ hạn chế."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "perpetual-license",
+   "title": "Perpetual License",
+   "excerpt": "Mua một lần, dùng phiên bản đã mua không thời hạn; thường không gồm nâng cấp lên phiên bản lớn tiếp theo.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 26,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Giấy phép vĩnh viễn"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mua một lần, dùng phiên bản đã mua không thời hạn; thường không gồm nâng cấp lên phiên bản lớn tiếp theo."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "product-key",
+   "title": "Product Key",
+   "excerpt": "Chuỗi ký tự dùng để kích hoạt giấy phép. Cần giữ bí mật như mật khẩu: người khác dùng mã của bạn có thể làm mã bị khoá.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 27,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mã sản phẩm / mã kích hoạt"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Chuỗi ký tự dùng để kích hoạt giấy phép. Cần giữ bí mật như mật khẩu: người khác dùng mã của bạn có thể làm mã bị khoá."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "esd",
+   "title": "ESD",
+   "excerpt": "Hình thức giao phần mềm và mã kích hoạt qua kênh điện tử (email, tài khoản) thay vì hộp đĩa vật lý.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 28,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Electronic Software Delivery"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hình thức giao phần mềm và mã kích hoạt qua kênh điện tử (email, tài khoản) thay vì hộp đĩa vật lý."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "kms-mak",
+   "title": "KMS / MAK",
+   "excerpt": "Hai cơ chế kích hoạt cho tổ chức dùng Volume Licensing của Microsoft: KMS kích hoạt qua máy chủ nội bộ, MAK kích hoạt trực tiếp với Microsoft theo số lượt cho phép.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 29,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Key Management Service / Multiple Activation Key"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hai cơ chế kích hoạt cho tổ chức dùng Volume Licensing của Microsoft: KMS kích hoạt qua máy chủ nội bộ, MAK kích hoạt trực tiếp với Microsoft theo số lượt cho phép."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "digital-license",
+   "title": "Digital License",
+   "excerpt": "Quyền kích hoạt được lưu gắn với phần cứng hoặc tài khoản (ví dụ tài khoản Microsoft), cài lại máy không cần nhập lại mã.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 30,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Giấy phép số"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Quyền kích hoạt được lưu gắn với phần cứng hoặc tài khoản (ví dụ tài khoản Microsoft), cài lại máy không cần nhập lại mã."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "end-of-support",
+   "title": "End of Support",
+   "excerpt": "Thời điểm nhà phát hành ngừng cung cấp bản vá bảo mật và hỗ trợ kỹ thuật cho một phiên bản. Phần mềm vẫn chạy nhưng rủi ro bảo mật tăng dần.",
+   "label": "Bản quyền phần mềm",
+   "keyPoints": [],
+   "sortOrder": 31,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Kết thúc hỗ trợ"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Thời điểm nhà phát hành ngừng cung cấp bản vá bảo mật và hỗ trợ kỹ thuật cho một phiên bản. Phần mềm vẫn chạy nhưng rủi ro bảo mật tăng dần."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "mfa",
+   "title": "MFA",
+   "excerpt": "Xác thực nhiều lớp: ngoài mật khẩu cần thêm yếu tố khác như mã từ ứng dụng, khoá bảo mật hoặc sinh trắc học.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 32,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Multi-Factor Authentication"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Xác thực nhiều lớp: ngoài mật khẩu cần thêm yếu tố khác như mã từ ứng dụng, khoá bảo mật hoặc sinh trắc học."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "passkey",
+   "title": "Passkey",
+   "excerpt": "Cặp khoá mật mã lưu trên thiết bị thay cho mật khẩu; chống lừa đảo (phishing) tốt vì khoá chỉ dùng được với đúng trang web đã đăng ký.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 33,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Khoá đăng nhập không mật khẩu (FIDO2/WebAuthn)"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cặp khoá mật mã lưu trên thiết bị thay cho mật khẩu; chống lừa đảo (phishing) tốt vì khoá chỉ dùng được với đúng trang web đã đăng ký."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "phishing",
+   "title": "Phishing",
+   "excerpt": "Lừa người dùng bấm liên kết, nhập mật khẩu hoặc chuyển tiền qua email, tin nhắn, trang web giả mạo tổ chức uy tín.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 34,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tấn công giả mạo"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lừa người dùng bấm liên kết, nhập mật khẩu hoặc chuyển tiền qua email, tin nhắn, trang web giả mạo tổ chức uy tín."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "ransomware",
+   "title": "Ransomware",
+   "excerpt": "Mã độc mã hoá dữ liệu rồi đòi tiền chuộc. Biện pháp hiệu quả nhất là sao lưu tách biệt, cập nhật phần mềm và hạn chế quyền quản trị.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 35,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mã độc tống tiền"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mã độc mã hoá dữ liệu rồi đòi tiền chuộc. Biện pháp hiệu quả nhất là sao lưu tách biệt, cập nhật phần mềm và hạn chế quyền quản trị."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "zero-trust",
+   "title": "Zero Trust",
+   "excerpt": "Nguyên tắc luôn xác minh danh tính, thiết bị và quyền cho mỗi truy cập, kể cả từ bên trong mạng nội bộ.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 36,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mô hình không tin cậy mặc định"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nguyên tắc luôn xác minh danh tính, thiết bị và quyền cho mỗi truy cập, kể cả từ bên trong mạng nội bộ."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "waf",
+   "title": "WAF",
+   "excerpt": "Tường lửa ứng dụng web, lọc các yêu cầu HTTP độc hại như SQL injection hay XSS trước khi chúng đến ứng dụng.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 37,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Web Application Firewall"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tường lửa ứng dụng web, lọc các yêu cầu HTTP độc hại như SQL injection hay XSS trước khi chúng đến ứng dụng."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "ddos",
+   "title": "DDoS",
+   "excerpt": "Tấn công từ chối dịch vụ phân tán: làm quá tải máy chủ bằng lưu lượng từ rất nhiều nguồn khiến người dùng thật không truy cập được.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 38,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Distributed Denial of Service"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tấn công từ chối dịch vụ phân tán: làm quá tải máy chủ bằng lưu lượng từ rất nhiều nguồn khiến người dùng thật không truy cập được."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "edr",
+   "title": "EDR",
+   "excerpt": "Giải pháp giám sát hành vi trên máy trạm/máy chủ để phát hiện và xử lý tấn công, mạnh hơn diệt virus dựa trên chữ ký.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 39,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Endpoint Detection and Response"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Giải pháp giám sát hành vi trên máy trạm/máy chủ để phát hiện và xử lý tấn công, mạnh hơn diệt virus dựa trên chữ ký."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "encryption-at-rest",
+   "title": "Encryption at Rest",
+   "excerpt": "Mã hoá dữ liệu khi nằm trên ổ đĩa hoặc trong cơ sở dữ liệu, để mất ổ đĩa hay bản sao lưu cũng không đọc được nội dung.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 40,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mã hoá dữ liệu lưu trữ"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mã hoá dữ liệu khi nằm trên ổ đĩa hoặc trong cơ sở dữ liệu, để mất ổ đĩa hay bản sao lưu cũng không đọc được nội dung."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "vpn",
+   "title": "VPN",
+   "excerpt": "Mạng riêng ảo tạo kênh mã hoá giữa thiết bị và mạng đích, thường dùng để nhân viên truy cập hệ thống nội bộ từ xa.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 41,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Virtual Private Network"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mạng riêng ảo tạo kênh mã hoá giữa thiết bị và mạng đích, thường dùng để nhân viên truy cập hệ thống nội bộ từ xa."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "backup-3-2-1",
+   "title": "3-2-1 Backup",
+   "excerpt": "Giữ 3 bản dữ liệu, trên 2 loại phương tiện khác nhau, trong đó 1 bản ở ngoài văn phòng/hạ tầng chính.",
+   "label": "Bảo mật",
+   "keyPoints": [],
+   "sortOrder": 42,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Quy tắc sao lưu 3-2-1"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Giữ 3 bản dữ liệu, trên 2 loại phương tiện khác nhau, trong đó 1 bản ở ngoài văn phòng/hạ tầng chính."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "iaas",
+   "title": "IaaS",
+   "excerpt": "Thuê hạ tầng (máy ảo, mạng, lưu trữ) theo nhu cầu; doanh nghiệp tự quản lý hệ điều hành và ứng dụng.",
+   "label": "Hạ tầng",
+   "keyPoints": [],
+   "sortOrder": 43,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Infrastructure as a Service"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Thuê hạ tầng (máy ảo, mạng, lưu trữ) theo nhu cầu; doanh nghiệp tự quản lý hệ điều hành và ứng dụng."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "vps",
+   "title": "VPS",
+   "excerpt": "Máy chủ ảo riêng chia từ một máy chủ vật lý, có tài nguyên và quyền quản trị riêng, chi phí thấp hơn máy chủ riêng.",
+   "label": "Hạ tầng",
+   "keyPoints": [],
+   "sortOrder": 44,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Virtual Private Server"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Máy chủ ảo riêng chia từ một máy chủ vật lý, có tài nguyên và quyền quản trị riêng, chi phí thấp hơn máy chủ riêng."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "dns",
+   "title": "DNS",
+   "excerpt": "Hệ thống phân giải tên miền thành địa chỉ IP; cấu hình DNS sai làm website hoặc email ngừng hoạt động.",
+   "label": "Hạ tầng",
+   "keyPoints": [],
+   "sortOrder": 45,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Domain Name System"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hệ thống phân giải tên miền thành địa chỉ IP; cấu hình DNS sai làm website hoặc email ngừng hoạt động."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "load-balancer",
+   "title": "Load Balancer",
+   "excerpt": "Phân phối yêu cầu đến nhiều máy chủ để tăng khả năng chịu tải và tránh một điểm lỗi duy nhất.",
+   "label": "Hạ tầng",
+   "keyPoints": [],
+   "sortOrder": 46,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Bộ cân bằng tải"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Phân phối yêu cầu đến nhiều máy chủ để tăng khả năng chịu tải và tránh một điểm lỗi duy nhất."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "object-storage",
+   "title": "Object Storage",
+   "excerpt": "Lưu tệp dưới dạng đối tượng kèm metadata qua API (kiểu S3), phù hợp ảnh, video, bản sao lưu với dung lượng gần như không giới hạn.",
+   "label": "Hạ tầng",
+   "keyPoints": [],
+   "sortOrder": 47,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lưu trữ đối tượng"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lưu tệp dưới dạng đối tượng kèm metadata qua API (kiểu S3), phù hợp ảnh, video, bản sao lưu với dung lượng gần như không giới hạn."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "sla",
+   "title": "SLA",
+   "excerpt": "Cam kết mức dịch vụ giữa nhà cung cấp và khách hàng, ví dụ thời gian hoạt động 99,9%/tháng và mức bồi hoàn khi không đạt.",
+   "label": "Hạ tầng",
+   "keyPoints": [],
+   "sortOrder": 48,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Service Level Agreement"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cam kết mức dịch vụ giữa nhà cung cấp và khách hàng, ví dụ thời gian hoạt động 99,9%/tháng và mức bồi hoàn khi không đạt."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "rto-rpo",
+   "title": "RTO / RPO",
+   "excerpt": "RTO: thời gian tối đa được phép để khôi phục dịch vụ. RPO: lượng dữ liệu tối đa chấp nhận mất, tính theo thời gian kể từ bản sao lưu gần nhất.",
+   "label": "Hạ tầng",
+   "keyPoints": [],
+   "sortOrder": 49,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Recovery Time Objective / Recovery Point Objective"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "RTO: thời gian tối đa được phép để khôi phục dịch vụ. RPO: lượng dữ liệu tối đa chấp nhận mất, tính theo thời gian kể từ bản sao lưu gần nhất."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "iac",
+   "title": "IaC",
+   "excerpt": "Mô tả hạ tầng bằng mã (Terraform, Bicep…) để tạo, thay đổi và tái tạo môi trường một cách lặp lại và kiểm soát phiên bản được.",
+   "label": "DevOps",
+   "keyPoints": [],
+   "sortOrder": 50,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Infrastructure as Code"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mô tả hạ tầng bằng mã (Terraform, Bicep…) để tạo, thay đổi và tái tạo môi trường một cách lặp lại và kiểm soát phiên bản được."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "observability",
+   "title": "Observability",
+   "excerpt": "Hiểu trạng thái bên trong hệ thống qua log, metric và trace để phát hiện và chẩn đoán sự cố nhanh.",
+   "label": "DevOps",
+   "keyPoints": [],
+   "sortOrder": 51,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Khả năng quan sát hệ thống"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hiểu trạng thái bên trong hệ thống qua log, metric và trace để phát hiện và chẩn đoán sự cố nhanh."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "blue-green-deployment",
+   "title": "Blue-Green Deployment",
+   "excerpt": "Chạy song song hai môi trường; chuyển lưu lượng sang bản mới khi đã sẵn sàng và có thể quay lại bản cũ ngay nếu lỗi.",
+   "label": "DevOps",
+   "keyPoints": [],
+   "sortOrder": 52,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Triển khai xanh-lam"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Chạy song song hai môi trường; chuyển lưu lượng sang bản mới khi đã sẵn sàng và có thể quay lại bản cũ ngay nếu lỗi."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "git",
+   "title": "Git",
+   "excerpt": "Công cụ theo dõi lịch sử thay đổi mã nguồn, hỗ trợ nhiều người làm việc song song qua nhánh (branch) và hợp nhất (merge).",
+   "label": "DevOps",
+   "keyPoints": [],
+   "sortOrder": 53,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hệ thống quản lý phiên bản phân tán"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Công cụ theo dõi lịch sử thay đổi mã nguồn, hỗ trợ nhiều người làm việc song song qua nhánh (branch) và hợp nhất (merge)."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "rest-api",
+   "title": "REST",
+   "excerpt": "Phong cách thiết kế API dựa trên HTTP, tài nguyên được định danh bằng URL và thao tác qua các phương thức GET, POST, PUT, DELETE.",
+   "label": "Phần mềm",
+   "keyPoints": [],
+   "sortOrder": 54,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Representational State Transfer"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Phong cách thiết kế API dựa trên HTTP, tài nguyên được định danh bằng URL và thao tác qua các phương thức GET, POST, PUT, DELETE."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "webhook",
+   "title": "Webhook",
+   "excerpt": "Hệ thống A tự gửi yêu cầu HTTP đến hệ thống B khi có sự kiện (ví dụ ngân hàng báo có tiền về), thay vì B phải hỏi liên tục.",
+   "label": "Phần mềm",
+   "keyPoints": [],
+   "sortOrder": 55,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lời gọi ngược qua HTTP"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hệ thống A tự gửi yêu cầu HTTP đến hệ thống B khi có sự kiện (ví dụ ngân hàng báo có tiền về), thay vì B phải hỏi liên tục."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "microservices",
+   "title": "Microservices",
+   "excerpt": "Chia ứng dụng thành nhiều dịch vụ nhỏ triển khai độc lập; linh hoạt khi đội lớn nhưng tăng độ phức tạp vận hành.",
+   "label": "Phần mềm",
+   "keyPoints": [],
+   "sortOrder": 56,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Kiến trúc vi dịch vụ"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Chia ứng dụng thành nhiều dịch vụ nhỏ triển khai độc lập; linh hoạt khi đội lớn nhưng tăng độ phức tạp vận hành."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "modular-monolith",
+   "title": "Modular Monolith",
+   "excerpt": "Một ứng dụng triển khai duy nhất nhưng chia module có ranh giới rõ ràng; đơn giản vận hành và dễ tách dịch vụ về sau.",
+   "label": "Phần mềm",
+   "keyPoints": [],
+   "sortOrder": 57,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Khối nguyên khối chia module"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Một ứng dụng triển khai duy nhất nhưng chia module có ranh giới rõ ràng; đơn giản vận hành và dễ tách dịch vụ về sau."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "orm",
+   "title": "ORM",
+   "excerpt": "Lớp ánh xạ giữa đối tượng trong code và bảng cơ sở dữ liệu (Entity Framework, Prisma…), giảm viết SQL thủ công.",
+   "label": "Phần mềm",
+   "keyPoints": [],
+   "sortOrder": 58,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Object-Relational Mapping"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lớp ánh xạ giữa đối tượng trong code và bảng cơ sở dữ liệu (Entity Framework, Prisma…), giảm viết SQL thủ công."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "sso",
+   "title": "SSO",
+   "excerpt": "Đăng nhập một lần để dùng nhiều ứng dụng, giúp quản lý tài khoản tập trung và thu hồi quyền nhanh khi nhân viên nghỉ việc.",
+   "label": "Phần mềm",
+   "keyPoints": [],
+   "sortOrder": 59,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Single Sign-On"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Đăng nhập một lần để dùng nhiều ứng dụng, giúp quản lý tài khoản tập trung và thu hồi quyền nhanh khi nhân viên nghỉ việc."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "llm",
+   "title": "LLM",
+   "excerpt": "Mô hình ngôn ngữ lớn được huấn luyện trên lượng văn bản khổng lồ, có thể trả lời, tóm tắt, viết và suy luận bằng ngôn ngữ tự nhiên.",
+   "label": "AI & Dữ liệu",
+   "keyPoints": [],
+   "sortOrder": 60,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Large Language Model"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mô hình ngôn ngữ lớn được huấn luyện trên lượng văn bản khổng lồ, có thể trả lời, tóm tắt, viết và suy luận bằng ngôn ngữ tự nhiên."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "rag",
+   "title": "RAG",
+   "excerpt": "Kỹ thuật tìm tài liệu liên quan trong kho dữ liệu của doanh nghiệp rồi đưa cho mô hình AI làm căn cứ trả lời, giảm việc AI tự bịa.",
+   "label": "AI & Dữ liệu",
+   "keyPoints": [],
+   "sortOrder": 61,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Retrieval-Augmented Generation"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Kỹ thuật tìm tài liệu liên quan trong kho dữ liệu của doanh nghiệp rồi đưa cho mô hình AI làm căn cứ trả lời, giảm việc AI tự bịa."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "prompt-injection",
+   "title": "Prompt Injection",
+   "excerpt": "Nội dung độc hại cố tình đưa chỉ dẫn vào dữ liệu đầu vào để khiến trợ lý AI làm sai ý chủ sở hữu, ví dụ tiết lộ thông tin.",
+   "label": "AI & Dữ liệu",
+   "keyPoints": [],
+   "sortOrder": 62,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tấn công chèn lệnh vào AI"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nội dung độc hại cố tình đưa chỉ dẫn vào dữ liệu đầu vào để khiến trợ lý AI làm sai ý chủ sở hữu, ví dụ tiết lộ thông tin."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "data-warehouse",
+   "title": "Data Warehouse",
+   "excerpt": "Cơ sở dữ liệu tổng hợp từ nhiều hệ thống, tổ chức cho mục đích báo cáo và phân tích thay vì giao dịch hằng ngày.",
+   "label": "AI & Dữ liệu",
+   "keyPoints": [],
+   "sortOrder": 63,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Kho dữ liệu"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cơ sở dữ liệu tổng hợp từ nhiều hệ thống, tổ chức cho mục đích báo cáo và phân tích thay vì giao dịch hằng ngày."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "etl",
+   "title": "ETL",
+   "excerpt": "Quy trình trích xuất dữ liệu từ nguồn, làm sạch/biến đổi rồi nạp vào kho dữ liệu để phân tích.",
+   "label": "AI & Dữ liệu",
+   "keyPoints": [],
+   "sortOrder": 64,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Extract, Transform, Load"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Quy trình trích xuất dữ liệu từ nguồn, làm sạch/biến đổi rồi nạp vào kho dữ liệu để phân tích."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "personal-data",
+   "title": "Dữ liệu cá nhân",
+   "excerpt": "Thông tin gắn với hoặc giúp xác định một người cụ thể. Ở Việt Nam việc thu thập, xử lý chịu điều chỉnh của Luật Bảo vệ dữ liệu cá nhân 2025.",
+   "label": "AI & Dữ liệu",
+   "keyPoints": [],
+   "sortOrder": 65,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Personal Data"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Thông tin gắn với hoặc giúp xác định một người cụ thể. Ở Việt Nam việc thu thập, xử lý chịu điều chỉnh của Luật Bảo vệ dữ liệu cá nhân 2025."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "hrm",
+   "title": "HRM",
+   "excerpt": "Phần mềm quản trị nhân sự: hồ sơ, chấm công, tính lương, đánh giá và tuyển dụng.",
+   "label": "Doanh nghiệp",
+   "keyPoints": [],
+   "sortOrder": 66,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Human Resource Management"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Phần mềm quản trị nhân sự: hồ sơ, chấm công, tính lương, đánh giá và tuyển dụng."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "pos",
+   "title": "POS",
+   "excerpt": "Hệ thống bán hàng tại quầy: tính tiền, in hoá đơn, quản lý tồn kho và doanh thu theo ca.",
+   "label": "Doanh nghiệp",
+   "keyPoints": [],
+   "sortOrder": 67,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Point of Sale"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hệ thống bán hàng tại quầy: tính tiền, in hoá đơn, quản lý tồn kho và doanh thu theo ca."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "e-invoice",
+   "title": "Hoá đơn điện tử",
+   "excerpt": "Hoá đơn lập, gửi và lưu trữ bằng phương tiện điện tử theo quy định của cơ quan thuế, thay thế hoá đơn giấy.",
+   "label": "Doanh nghiệp",
+   "keyPoints": [],
+   "sortOrder": 68,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "E-invoice"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hoá đơn lập, gửi và lưu trữ bằng phương tiện điện tử theo quy định của cơ quan thuế, thay thế hoá đơn giấy."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "core-web-vitals",
+   "title": "Core Web Vitals",
+   "excerpt": "Bộ chỉ số của Google đo tốc độ tải (LCP), độ phản hồi (INP) và độ ổn định bố cục (CLS) của trang web.",
+   "label": "Website",
+   "keyPoints": [],
+   "sortOrder": 69,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Chỉ số trải nghiệm trang cốt lõi"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Bộ chỉ số của Google đo tốc độ tải (LCP), độ phản hồi (INP) và độ ổn định bố cục (CLS) của trang web."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "glossary",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "responsive-design",
+   "title": "Responsive Design",
+   "excerpt": "Giao diện tự điều chỉnh bố cục theo kích thước màn hình, hiển thị tốt trên điện thoại, máy tính bảng và máy tính.",
+   "label": "Website",
+   "keyPoints": [],
+   "sortOrder": 70,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Thiết kế đáp ứng"
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Giao diện tự điều chỉnh bố cục theo kích thước màn hình, hiển thị tốt trên điện thoại, máy tính bảng và máy tính."
+      }
+     ]
+    }
+   ],
+   "isFeatured": false
+  },
+  {
+   "postType": "news",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "phan-biet-giay-phep-retail-oem-volume",
+   "title": "Retail, OEM hay Volume: chọn loại giấy phép phần mềm nào cho đúng?",
+   "excerpt": "Cùng một phần mềm nhưng có nhiều loại giấy phép với quyền sử dụng khác nhau. Hiểu đúng giúp bạn không mua thừa, không mua sai và tránh rủi ro khi kiểm tra bản quyền.",
+   "label": "HƯỚNG DẪN",
+   "keyPoints": [
+    "Retail: mua lẻ, thường chuyển được sang máy khác",
+    "OEM: gắn với máy mới, không chuyển được",
+    "Volume/CSP: dành cho tổ chức, quản lý tập trung"
+   ],
+   "sortOrder": 0,
+   "publishedAt": "2026-11-10T09:00:00+07:00",
+   "readingMinutes": null,
+   "coverImageUrl": "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80",
+   "coverImageAlt": "Người dùng làm việc trên máy tính xách tay",
+   "isFeatured": false,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Khi mua Windows, Office hay phần mềm diệt virus, bạn sẽ gặp các cụm từ Retail, OEM, Volume hoặc thuê bao. Đây không chỉ là khác biệt về giá: mỗi loại đi kèm quyền sử dụng riêng, ghi trong điều khoản cấp phép (EULA hoặc Product Terms) của nhà phát hành."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "heading",
+     "level": 2,
+     "text": "Giấy phép Retail (bán lẻ)"
+    },
+    {
+     "id": "b3",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Dành cho cá nhân và doanh nghiệp nhỏ mua lẻ từng bản. Với nhiều sản phẩm, giấy phép Retail có thể chuyển sang máy khác sau khi gỡ khỏi máy cũ — phù hợp khi bạn thay máy thường xuyên."
+      }
+     ]
+    },
+    {
+     "id": "b4",
+     "type": "heading",
+     "level": 2,
+     "text": "Giấy phép OEM"
+    },
+    {
+     "id": "b5",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Được cài sẵn khi bạn mua máy mới từ nhà sản xuất. Giấy phép gắn với chính chiếc máy đó: thay bo mạch chủ hoặc chuyển sang máy khác thường làm mất quyền kích hoạt. OEM rẻ hơn nhưng kém linh hoạt."
+      }
+     ]
+    },
+    {
+     "id": "b6",
+     "type": "heading",
+     "level": 2,
+     "text": "Volume Licensing và CSP (cho tổ chức)"
+    },
+    {
+     "id": "b7",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Doanh nghiệp cần nhiều giấy phép nên mua qua chương trình cấp phép số lượng lớn hoặc thuê bao qua đối tác CSP. Ưu điểm lớn nhất là quản lý tập trung: thêm, bớt người dùng, gán lại giấy phép khi nhân viên nghỉ việc và có chứng từ rõ ràng khi bị kiểm tra bản quyền."
+      }
+     ]
+    },
+    {
+     "id": "b8",
+     "type": "heading",
+     "level": 2,
+     "text": "Chọn thế nào?"
+    },
+    {
+     "id": "b9",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "Một vài máy, ít thay đổi: Retail hoặc OEM đi kèm máy."
+       }
+      ],
+      [
+       {
+        "text": "Từ khoảng 5 người dùng trở lên, nhân sự biến động: thuê bao quản lý tập trung (ví dụ Microsoft 365 qua CSP)."
+       }
+      ],
+      [
+       {
+        "text": "Phần mềm chuyên ngành đắt tiền dùng lâu dài: cân nhắc giấy phép vĩnh viễn nếu nhà phát hành còn bán."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b10",
+     "type": "callout",
+     "tone": "info",
+     "spans": [
+      {
+       "text": "Quyền chuyển nhượng, số thiết bị và thời hạn khác nhau theo từng sản phẩm và từng thời điểm. Luôn đối chiếu điều khoản chính thức của nhà phát hành — DXTechs ghi rõ loại giấy phép trên trang từng sản phẩm."
+      }
+     ]
+    },
+    {
+     "id": "b11",
+     "type": "faq",
+     "question": "Key Retail mua rẻ bất thường trên mạng có dùng được không?",
+     "answer": [
+      {
+       "text": "Có thể kích hoạt được lúc đầu nhưng dễ bị nhà phát hành thu hồi nếu mã được bán lại trái phép hoặc vốn là mã dành cho tổ chức. Hãy mua từ đơn vị có hoá đơn và chính sách hỗ trợ rõ ràng."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "postType": "news",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "thue-bao-hay-mua-vinh-vien",
+   "title": "Thuê bao hay mua vĩnh viễn: cách tính tổng chi phí phần mềm trong 3 năm",
+   "excerpt": "So sánh giá mua ban đầu là chưa đủ. Bài viết hướng dẫn cách tính tổng chi phí sở hữu (TCO) trong 3 năm để chọn giữa thuê bao và giấy phép vĩnh viễn.",
+   "label": "GIẢI PHÁP",
+   "keyPoints": [
+    "Tính đủ chi phí trong cả vòng đời, không chỉ giá mua",
+    "Thuê bao gồm cập nhật và dịch vụ đi kèm",
+    "Vĩnh viễn phù hợp khi phiên bản ổn định, ít cần tính năng mới"
+   ],
+   "sortOrder": 0,
+   "publishedAt": "2026-11-14T09:00:00+07:00",
+   "readingMinutes": null,
+   "coverImageUrl": "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1000&q=80",
+   "coverImageAlt": "Bảng số liệu phân tích trên màn hình",
+   "isFeatured": false,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nhiều doanh nghiệp chọn giấy phép vĩnh viễn vì \"trả một lần là xong\". Thực tế, chi phí phần mềm còn gồm nâng cấp, hỗ trợ, thời gian quản trị và rủi ro dùng phiên bản hết hỗ trợ. Cách công bằng nhất là so sánh tổng chi phí trong cùng một khoảng thời gian — thường là 3 năm."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "heading",
+     "level": 2,
+     "text": "Công thức đơn giản"
+    },
+    {
+     "id": "b3",
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "Thuê bao: giá mỗi người dùng/năm × số người dùng × 3 năm."
+       }
+      ],
+      [
+       {
+        "text": "Vĩnh viễn: giá mua × số người dùng + chi phí nâng cấp hoặc hỗ trợ (nếu có) trong 3 năm."
+       }
+      ],
+      [
+       {
+        "text": "Cộng thêm cho cả hai: thời gian cài đặt, quản trị và rủi ro (ví dụ phải mua lại khi phiên bản hết hỗ trợ)."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b4",
+     "type": "heading",
+     "level": 2,
+     "text": "Những thứ thuê bao thường đã bao gồm"
+    },
+    {
+     "id": "b5",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "Cập nhật tính năng và bản vá bảo mật liên tục."
+       }
+      ],
+      [
+       {
+        "text": "Dịch vụ đám mây đi kèm như email, lưu trữ trực tuyến, họp trực tuyến."
+       }
+      ],
+      [
+       {
+        "text": "Dùng trên nhiều thiết bị cho mỗi người dùng (tuỳ gói)."
+       }
+      ],
+      [
+       {
+        "text": "Dễ tăng giảm số lượng theo nhân sự."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b6",
+     "type": "heading",
+     "level": 2,
+     "text": "Khi nào vĩnh viễn hợp lý hơn?"
+    },
+    {
+     "id": "b7",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "Máy tính chuyên dụng, không kết nối Internet thường xuyên."
+       }
+      ],
+      [
+       {
+        "text": "Công việc ổn định, không cần tính năng mới trong nhiều năm."
+       }
+      ],
+      [
+       {
+        "text": "Ngân sách cần chi một lần (dự án, tài trợ) thay vì chi định kỳ."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b8",
+     "type": "callout",
+     "tone": "warn",
+     "spans": [
+      {
+       "text": "Hãy kiểm tra ngày kết thúc hỗ trợ của phiên bản vĩnh viễn trước khi mua. Một phiên bản sắp hết hỗ trợ có thể buộc bạn phải mua lại sớm hơn dự tính."
+      }
+     ]
+    },
+    {
+     "id": "b9",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nếu cần, đội ngũ DXTechs có thể lập bảng so sánh chi phí 3 năm theo đúng số người dùng và nhu cầu của doanh nghiệp bạn."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "postType": "news",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "quy-tac-sao-luu-3-2-1",
+   "title": "Quy tắc sao lưu 3-2-1: lá chắn cuối cùng trước mã độc tống tiền",
+   "excerpt": "Phần cứng hỏng, xoá nhầm hay ransomware đều có thể xoá sạch dữ liệu trong vài phút. Quy tắc 3-2-1 là cách đơn giản và hiệu quả nhất để luôn có đường lùi.",
+   "label": "BẢO MẬT",
+   "keyPoints": [
+    "3 bản dữ liệu, 2 loại phương tiện, 1 bản ở nơi khác",
+    "Bản sao lưu phải tách khỏi tài khoản quản trị hằng ngày",
+    "Định kỳ thử khôi phục — sao lưu chưa thử là chưa có"
+   ],
+   "sortOrder": 0,
+   "publishedAt": "2026-11-18T09:00:00+07:00",
+   "readingMinutes": null,
+   "coverImageUrl": "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1000&q=80",
+   "coverImageAlt": "Trái Đất nhìn từ không gian với ánh đèn thành phố",
+   "isFeatured": false,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Đồng bộ đám mây không phải sao lưu: nếu tệp bị mã hoá hoặc xoá, bản đồng bộ cũng thay đổi theo. Doanh nghiệp cần một quy trình sao lưu thật sự, và quy tắc 3-2-1 là điểm khởi đầu được ngành công nghệ dùng rộng rãi."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "heading",
+     "level": 2,
+     "text": "3-2-1 nghĩa là gì?"
+    },
+    {
+     "id": "b3",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "3 bản dữ liệu: bản đang dùng và ít nhất 2 bản sao lưu."
+       }
+      ],
+      [
+       {
+        "text": "2 loại phương tiện khác nhau: ví dụ ổ NAS trong văn phòng và lưu trữ đám mây."
+       }
+      ],
+      [
+       {
+        "text": "1 bản ở nơi khác: tách khỏi văn phòng hoặc hạ tầng chính, để cháy nổ, mất trộm hay tấn công không phá cả hai."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b4",
+     "type": "heading",
+     "level": 2,
+     "text": "Bổ sung cho thời ransomware"
+    },
+    {
+     "id": "b5",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mã độc tống tiền hiện đại thường tìm và xoá bản sao lưu trước khi mã hoá. Vì vậy nên có ít nhất một bản không thể sửa hoặc xoá trong một khoảng thời gian (immutable) hoặc ngắt kết nối khỏi mạng, và dùng tài khoản riêng chỉ để sao lưu, có bật xác thực nhiều lớp."
+      }
+     ]
+    },
+    {
+     "id": "b6",
+     "type": "heading",
+     "level": 2,
+     "text": "Xác định mức chấp nhận được"
+    },
+    {
+     "id": "b7",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hai câu hỏi giúp chọn tần suất sao lưu: mất tối đa bao nhiêu giờ dữ liệu thì chấp nhận được (RPO), và cần khôi phục trong bao lâu (RTO). Kế toán cuối tháng có thể cần sao lưu mỗi giờ; thư mục tài liệu tham khảo có thể chỉ cần mỗi ngày."
+      }
+     ]
+    },
+    {
+     "id": "b8",
+     "type": "heading",
+     "level": 2,
+     "text": "Danh sách việc cần làm"
+    },
+    {
+     "id": "b9",
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "Liệt kê dữ liệu quan trọng: kế toán, hợp đồng, dữ liệu khách hàng, mã nguồn."
+       }
+      ],
+      [
+       {
+        "text": "Chọn công cụ sao lưu tự động và nơi lưu thứ hai ngoài văn phòng."
+       }
+      ],
+      [
+       {
+        "text": "Bật mã hoá cho bản sao lưu và lưu khoá ở nơi an toàn."
+       }
+      ],
+      [
+       {
+        "text": "Mỗi quý thử khôi phục một thư mục hoặc một máy và ghi lại thời gian thực tế."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b10",
+     "type": "callout",
+     "tone": "warn",
+     "spans": [
+      {
+       "text": "Sao lưu chỉ có giá trị khi khôi phục được. Hãy đặt lịch thử khôi phục định kỳ như một nghiệp vụ bắt buộc."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "postType": "news",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "bat-xac-thuc-nhieu-lop-mfa",
+   "title": "Bật xác thực nhiều lớp (MFA): bắt đầu từ tài khoản nào trước?",
+   "excerpt": "Phần lớn vụ chiếm tài khoản bắt đầu từ mật khẩu bị lộ. MFA chặn được đa số các vụ đó — đây là thứ tự ưu tiên để triển khai trong doanh nghiệp nhỏ.",
+   "label": "BẢO MẬT",
+   "keyPoints": [
+    "Ưu tiên email, quản trị và tài chính",
+    "Ứng dụng xác thực hoặc passkey an toàn hơn SMS",
+    "Lưu mã khôi phục ở nơi an toàn"
+   ],
+   "sortOrder": 0,
+   "publishedAt": "2026-11-22T09:00:00+07:00",
+   "readingMinutes": null,
+   "coverImageUrl": "https://images.unsplash.com/photo-1563013544-824ae1b704d3?auto=format&fit=crop&w=1000&q=80",
+   "coverImageAlt": "Thanh toán trực tuyến trên thiết bị di động",
+   "isFeatured": false,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mật khẩu có thể bị lộ qua trang giả mạo, mã độc hoặc rò rỉ từ dịch vụ khác. Xác thực nhiều lớp (MFA) yêu cầu thêm một yếu tố mà kẻ tấn công khó có được, như mã trên điện thoại hoặc khoá bảo mật."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "heading",
+     "level": 2,
+     "text": "Thứ tự ưu tiên"
+    },
+    {
+     "id": "b3",
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "Email công việc: nơi nhận liên kết đặt lại mật khẩu của mọi dịch vụ khác."
+       }
+      ],
+      [
+       {
+        "text": "Tài khoản quản trị: Microsoft 365/Google Workspace, nhà cung cấp tên miền, hosting, máy chủ."
+       }
+      ],
+      [
+       {
+        "text": "Ngân hàng, cổng thanh toán và phần mềm kế toán."
+       }
+      ],
+      [
+       {
+        "text": "Kho mã nguồn, công cụ quản lý dự án, mạng xã hội của thương hiệu."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b4",
+     "type": "heading",
+     "level": 2,
+     "text": "Chọn loại yếu tố thứ hai"
+    },
+    {
+     "id": "b5",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "Passkey hoặc khoá bảo mật vật lý: chống trang giả mạo tốt nhất."
+       }
+      ],
+      [
+       {
+        "text": "Ứng dụng xác thực (mã 6 số hoặc xác nhận đăng nhập): cân bằng giữa an toàn và tiện lợi."
+       }
+      ],
+      [
+       {
+        "text": "SMS: tốt hơn không có, nhưng dễ bị tấn công chiếm SIM — chỉ dùng khi không có lựa chọn khác."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b6",
+     "type": "heading",
+     "level": 2,
+     "text": "Tránh tự khoá mình"
+    },
+    {
+     "id": "b7",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Khi bật MFA, dịch vụ thường cung cấp mã khôi phục. Hãy in hoặc lưu trong trình quản lý mật khẩu, và với tài khoản quản trị nên có ít nhất hai người giữ quyền khôi phục."
+      }
+     ]
+    },
+    {
+     "id": "b8",
+     "type": "callout",
+     "tone": "warn",
+     "spans": [
+      {
+       "text": "Cảnh giác với \"MFA fatigue\": nếu điện thoại liên tục hiện yêu cầu đăng nhập mà bạn không thực hiện, đừng bấm chấp nhận — hãy đổi mật khẩu ngay."
+      }
+     ]
+    },
+    {
+     "id": "b9",
+     "type": "faq",
+     "question": "Bật MFA có làm nhân viên phiền hơn không?",
+     "answer": [
+      {
+       "text": "Chỉ một chút lúc đăng nhập trên thiết bị mới. Đa số dịch vụ cho phép ghi nhớ thiết bị tin cậy, nên trong công việc hằng ngày gần như không thấy khác biệt."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "postType": "news",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "windows-10-het-ho-tro-doanh-nghiep-nen-lam-gi",
+   "title": "Windows 10 đã hết hỗ trợ: doanh nghiệp nên làm gì với các máy còn lại?",
+   "excerpt": "Từ 14/10/2025, Windows 10 không còn nhận bản vá bảo mật miễn phí. Đây là các lựa chọn cho doanh nghiệp vẫn còn máy chạy Windows 10.",
+   "label": "CÔNG NGHỆ",
+   "keyPoints": [
+    "Windows 10 hết hỗ trợ từ 14/10/2025",
+    "Máy đủ điều kiện: nâng cấp Windows 11",
+    "Máy chưa thể thay: đăng ký ESU có trả phí trong thời gian chuyển đổi"
+   ],
+   "sortOrder": 0,
+   "publishedAt": "2026-11-26T09:00:00+07:00",
+   "readingMinutes": null,
+   "coverImageUrl": "https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop&w=1000&q=80",
+   "coverImageAlt": "Bàn làm việc với máy tính xách tay",
+   "isFeatured": false,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Microsoft đã kết thúc hỗ trợ Windows 10 vào ngày 14/10/2025. Máy vẫn chạy bình thường nhưng không còn nhận bản vá bảo mật, cập nhật tính năng hay hỗ trợ kỹ thuật — rủi ro tăng dần theo từng lỗ hổng mới được công bố."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "heading",
+     "level": 2,
+     "text": "Bước 1: Kiểm kê"
+    },
+    {
+     "id": "b3",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lập danh sách máy còn chạy Windows 10, ghi cấu hình và dùng công cụ PC Health Check của Microsoft để biết máy nào đủ điều kiện lên Windows 11 (yêu cầu TPM 2.0, Secure Boot và CPU được hỗ trợ)."
+      }
+     ]
+    },
+    {
+     "id": "b4",
+     "type": "heading",
+     "level": 2,
+     "text": "Bước 2: Chọn hướng xử lý cho từng nhóm máy"
+    },
+    {
+     "id": "b5",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "Máy đủ điều kiện: nâng cấp lên Windows 11. Kiểm tra trước phần mềm chuyên ngành và máy in, máy quét."
+       }
+      ],
+      [
+       {
+        "text": "Máy không đủ điều kiện nhưng còn tốt: đăng ký chương trình Extended Security Updates (ESU) có trả phí để tiếp tục nhận bản vá bảo mật trong thời gian chuyển đổi. Với tổ chức, ESU kéo dài tối đa 3 năm sau ngày hết hỗ trợ."
+       }
+      ],
+      [
+       {
+        "text": "Máy cũ, hiệu năng thấp: lên kế hoạch thay mới — thường kinh tế hơn trả ESU nhiều năm."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b6",
+     "type": "heading",
+     "level": 2,
+     "text": "Bước 3: Đừng quên Office"
+    },
+    {
+     "id": "b7",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Các phiên bản Office mua một lần cũng có lịch hỗ trợ riêng. Khi thay máy, nên rà lại giấy phép Office và cân nhắc chuyển sang Microsoft 365 nếu cần dùng trên nhiều thiết bị."
+      }
+     ]
+    },
+    {
+     "id": "b8",
+     "type": "callout",
+     "tone": "warn",
+     "spans": [
+      {
+       "text": "ESU chỉ là giải pháp tạm thời để có thêm thời gian chuyển đổi, không phải lựa chọn lâu dài."
+      }
+     ]
+    },
+    {
+     "id": "b9",
+     "type": "faq",
+     "question": "Máy Windows 10 không cập nhật nữa có bị khoá không?",
+     "answer": [
+      {
+       "text": "Không. Máy vẫn hoạt động, nhưng mỗi lỗ hổng mới phát hiện sẽ không được vá, nên không nên dùng cho công việc có dữ liệu quan trọng hoặc truy cập ngân hàng."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "postType": "news",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "doanh-nghiep-nho-va-luat-bao-ve-du-lieu-ca-nhan",
+   "title": "Doanh nghiệp nhỏ cần chuẩn bị gì cho Luật Bảo vệ dữ liệu cá nhân 2025?",
+   "excerpt": "Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 có hiệu lực từ 01/01/2026. Danh sách việc cần làm cho doanh nghiệp nhỏ đang thu thập thông tin khách hàng qua website, form và phần mềm bán hàng.",
+   "label": "GIẢI PHÁP",
+   "keyPoints": [
+    "Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP có hiệu lực 01/01/2026",
+    "Biết mình đang thu thập dữ liệu gì, để làm gì, lưu ở đâu",
+    "Thông báo, xin đồng ý rõ ràng và có quy trình xử lý yêu cầu của khách"
+   ],
+   "sortOrder": 0,
+   "publishedAt": "2026-12-01T09:00:00+07:00",
+   "readingMinutes": null,
+   "coverImageUrl": "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1000&q=80",
+   "coverImageAlt": "Nhóm làm việc trong văn phòng",
+   "isFeatured": false,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Từ 01/01/2026, Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và Nghị định 356/2025/NĐ-CP hướng dẫn thi hành chính thức có hiệu lực. Gần như mọi doanh nghiệp đều xử lý dữ liệu cá nhân: họ tên, số điện thoại, email khách hàng, hồ sơ nhân viên, lịch sử mua hàng."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "callout",
+     "tone": "info",
+     "spans": [
+      {
+       "text": "Bài viết mang tính tham khảo, không thay thế tư vấn pháp lý. Hãy đọc toàn văn luật và nghị định (đường dẫn ở mục Tài liệu › Download) hoặc hỏi luật sư cho trường hợp cụ thể."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "heading",
+     "level": 2,
+     "text": "1. Lập bản đồ dữ liệu"
+    },
+    {
+     "id": "b4",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Liệt kê bạn thu thập dữ liệu cá nhân ở đâu (form website, phần mềm bán hàng, Zalo, bảng tính), loại dữ liệu nào, để làm gì, ai được xem và lưu trong bao lâu. Đây là nền tảng cho mọi bước sau."
+      }
+     ]
+    },
+    {
+     "id": "b5",
+     "type": "heading",
+     "level": 2,
+     "text": "2. Thông báo và sự đồng ý"
+    },
+    {
+     "id": "b6",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Luật yêu cầu sự đồng ý của chủ thể dữ liệu phải tự nguyện và dựa trên việc họ biết rõ loại dữ liệu, mục đích xử lý. Trên form website, hãy nói rõ bạn dùng thông tin để làm gì, không đánh dấu sẵn ô đồng ý, và tách riêng đồng ý nhận quảng cáo."
+      }
+     ]
+    },
+    {
+     "id": "b7",
+     "type": "heading",
+     "level": 2,
+     "text": "3. Thu thập tối thiểu, lưu có thời hạn"
+    },
+    {
+     "id": "b8",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "Chỉ hỏi thông tin thật sự cần cho mục đích đã nêu."
+       }
+      ],
+      [
+       {
+        "text": "Đặt thời hạn lưu và xoá hoặc ẩn danh dữ liệu khi hết mục đích."
+       }
+      ],
+      [
+       {
+        "text": "Không dùng dữ liệu cho mục đích khác khi chưa thông báo."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b9",
+     "type": "heading",
+     "level": 2,
+     "text": "4. Bảo vệ kỹ thuật"
+    },
+    {
+     "id": "b10",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "Phân quyền: nhân viên chỉ xem dữ liệu cần cho công việc."
+       }
+      ],
+      [
+       {
+        "text": "Bật xác thực nhiều lớp cho phần mềm chứa dữ liệu khách hàng."
+       }
+      ],
+      [
+       {
+        "text": "Mã hoá bản sao lưu, không gửi danh sách khách hàng qua kênh chat cá nhân."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b11",
+     "type": "heading",
+     "level": 2,
+     "text": "5. Lưu ý khi dùng dịch vụ ở nước ngoài"
+    },
+    {
+     "id": "b12",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lưu dữ liệu trên dịch vụ đám mây hoặc gửi cho công cụ AI đặt máy chủ ở nước ngoài có thể là chuyển dữ liệu cá nhân xuyên biên giới và phải tuân thủ quy định riêng. Mức phạt tối đa cho tổ chức vi phạm quy định chuyển dữ liệu xuyên biên giới có thể lên tới 5% doanh thu năm trước liền kề."
+      }
+     ]
+    },
+    {
+     "id": "b13",
+     "type": "heading",
+     "level": 2,
+     "text": "6. Quy trình xử lý yêu cầu và sự cố"
+    },
+    {
+     "id": "b14",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Chuẩn bị sẵn cách tiếp nhận khi khách yêu cầu xem, sửa, xoá dữ liệu hoặc rút lại sự đồng ý, và quy trình phản ứng khi xảy ra lộ lọt dữ liệu: ai chịu trách nhiệm, thông báo cho ai, trong bao lâu."
+      }
+     ]
+    },
+    {
+     "id": "b15",
+     "type": "faq",
+     "question": "Doanh nghiệp siêu nhỏ có phải tuân thủ không?",
+     "answer": [
+      {
+       "text": "Luật áp dụng cho tổ chức, cá nhân xử lý dữ liệu cá nhân tại Việt Nam; một số nghĩa vụ có thể được miễn hoặc giảm cho doanh nghiệp nhỏ, siêu nhỏ trong thời gian nhất định. Hãy tra cứu điều khoản cụ thể trong luật và nghị định hướng dẫn."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "postType": "news",
+   "topicKey": null,
+   "parentSlug": null,
+   "slug": "cach-kiem-tra-windows-office-da-kich-hoat",
+   "title": "Cách kiểm tra Windows và Office đã kích hoạt bản quyền",
+   "excerpt": "Chỉ nhà phát hành mới xác nhận được một giấy phép có hợp lệ hay không — và họ làm việc đó ngay trên máy của bạn. Hướng dẫn kiểm tra trạng thái kích hoạt Windows, Office và Microsoft 365 theo cách chính thức.",
+   "label": "HƯỚNG DẪN",
+   "keyPoints": [
+    "Windows: Cài đặt › Hệ thống › Kích hoạt",
+    "Office: Tệp › Tài khoản › Thông tin sản phẩm",
+    "Không dán key vào trang \"kiểm tra key\" không rõ nguồn gốc"
+   ],
+   "sortOrder": 0,
+   "publishedAt": "2026-12-03T09:00:00+07:00",
+   "readingMinutes": null,
+   "coverImageUrl": "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80",
+   "coverImageAlt": "Người dùng làm việc trên máy tính xách tay",
+   "isFeatured": false,
+   "blocks": [
+    {
+     "id": "b1",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Không có công cụ công khai nào của Microsoft cho phép bên thứ ba \"tra cứu\" một product key là thật hay giả. Cách đáng tin duy nhất là xem trạng thái kích hoạt ngay trên máy, nơi Windows và Office đã đối chiếu giấy phép với máy chủ của nhà phát hành."
+      }
+     ]
+    },
+    {
+     "id": "b2",
+     "type": "callout",
+     "tone": "info",
+     "spans": [
+      {
+       "text": "Mua key tại DXTechs? Đăng nhập và mở mục Đơn hàng để xem lại key, loại giấy phép và hướng dẫn kích hoạt của từng đơn."
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "heading",
+     "level": 2,
+     "text": "Windows 11"
+    },
+    {
+     "id": "b4",
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "Mở Cài đặt (Settings) › Hệ thống (System) › Kích hoạt (Activation)."
+       }
+      ],
+      [
+       {
+        "text": "Dòng trạng thái kích hoạt hiển thị \"Đang hoạt động\" (Active) nghĩa là Windows đã được kích hoạt."
+       }
+      ],
+      [
+       {
+        "text": "Nếu có dòng \"giấy phép kỹ thuật số liên kết với tài khoản Microsoft\", bạn có thể cài lại máy mà không cần nhập lại key."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b5",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Với Windows 10, mục này nằm ở Cài đặt › Cập nhật & Bảo mật (Update & Security) › Kích hoạt."
+      }
+     ]
+    },
+    {
+     "id": "b6",
+     "type": "heading",
+     "level": 3,
+     "text": "Kiểm tra nhanh bằng lệnh"
+    },
+    {
+     "id": "b7",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mở Command Prompt và chạy các lệnh sau (không cần quyền quản trị):"
+      }
+     ]
+    },
+    {
+     "id": "b8",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "slmgr /xpr — cho biết Windows đã kích hoạt vĩnh viễn hay có thời hạn."
+       }
+      ],
+      [
+       {
+        "text": "slmgr /dli — hiển thị thông tin giấy phép, gồm 5 ký tự cuối của key và kênh phân phối (Retail, OEM hoặc Volume)."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b9",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Kênh phân phối giúp bạn đối chiếu với loại giấy phép đã mua. Ví dụ: bạn mua giấy phép bán lẻ nhưng máy báo kênh Volume/KMS là dấu hiệu cần kiểm tra lại nguồn gốc."
+      }
+     ]
+    },
+    {
+     "id": "b10",
+     "type": "heading",
+     "level": 2,
+     "text": "Office (bản mua một lần)"
+    },
+    {
+     "id": "b11",
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "Mở Word hoặc Excel › Tệp (File) › Tài khoản (Account)."
+       }
+      ],
+      [
+       {
+        "text": "Mục Thông tin sản phẩm (Product Information) hiển thị \"Sản phẩm đã được kích hoạt\" (Product Activated) cùng tên phiên bản."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b12",
+     "type": "heading",
+     "level": 2,
+     "text": "Microsoft 365 (thuê bao)"
+    },
+    {
+     "id": "b13",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Đăng nhập trang tài khoản Microsoft, mục Dịch vụ & gói đăng ký, để xem gói đang dùng và ngày gia hạn. Trong ứng dụng Office, mục Tệp › Tài khoản cũng hiển thị tên gói đăng ký."
+      }
+     ]
+    },
+    {
+     "id": "b14",
+     "type": "heading",
+     "level": 2,
+     "text": "Phần mềm diệt virus và phần mềm khác"
+    },
+    {
+     "id": "b15",
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hầu hết phần mềm có mục Giấy phép hoặc Tài khoản trong ứng dụng, hiển thị trạng thái và ngày hết hạn. Đối chiếu ngày hết hạn với thời hạn ghi trên đơn hàng."
+      }
+     ]
+    },
+    {
+     "id": "b16",
+     "type": "heading",
+     "level": 2,
+     "text": "Nếu máy báo chưa kích hoạt"
+    },
+    {
+     "id": "b17",
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "Kiểm tra kết nối Internet và ngày giờ của máy."
+       }
+      ],
+      [
+       {
+        "text": "Kiểm tra phiên bản: key Windows Pro không kích hoạt được Windows Home và ngược lại."
+       }
+      ],
+      [
+       {
+        "text": "Dùng nút Khắc phục sự cố (Troubleshoot) trong trang Kích hoạt của Windows."
+       }
+      ],
+      [
+       {
+        "text": "Nếu mua tại DXTechs: liên hệ hỗ trợ kèm mã đơn hàng. Không gửi key qua bình luận hay nhóm chat công khai."
+       }
+      ]
+     ]
+    },
+    {
+     "id": "b18",
+     "type": "callout",
+     "tone": "warn",
+     "spans": [
+      {
+       "text": "Không dán key vào các trang web \"kiểm tra key miễn phí\" không rõ nguồn gốc: key có thể bị thu thập và dùng mất lượt kích hoạt. Cũng không dùng công cụ \"kích hoạt\" không chính thức — đây là nguồn phát tán mã độc phổ biến."
+      }
+     ]
+    },
+    {
+     "id": "b19",
+     "type": "faq",
+     "question": "Trang web báo key \"hợp lệ\" có nghĩa là key chính hãng không?",
+     "answer": [
+      {
+       "text": "Không. Chỉ nhà phát hành xác nhận được giấy phép, thông qua bước kích hoạt trên máy. Một trang web bên ngoài nhiều nhất chỉ kiểm tra được định dạng ký tự."
+      }
+     ]
+    }
+   ]
   }
  ]
 }

@@ -27,6 +27,346 @@ namespace server.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("server.Modules.Assistant.Domain.Conversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("BusyUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("busy_until");
+
+                    b.Property<long>("CostMicroUsd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cost_micro_usd");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("LastMessageAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_message_at");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("model");
+
+                    b.Property<string>("PromptVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("prompt_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TurnCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("turn_count");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conversations");
+
+                    b.HasIndex("LastMessageAt")
+                        .HasDatabaseName("ix_conversations_last_message_at");
+
+                    b.HasIndex("UserId", "LastMessageAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_conversations_user_recent");
+
+                    b.ToTable("conversations", "assistant", t =>
+                        {
+                            t.HasCheckConstraint("ck_conversations_cost", "cost_micro_usd >= 0");
+
+                            t.HasCheckConstraint("ck_conversations_model", "char_length(model) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("ck_conversations_prompt_version", "char_length(prompt_version) BETWEEN 1 AND 40");
+
+                            t.HasCheckConstraint("ck_conversations_status", "status IN ('open', 'closed', 'handed_off')");
+
+                            t.HasCheckConstraint("ck_conversations_turn_count", "turn_count >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("server.Modules.Assistant.Domain.Feedback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<short>("Rating")
+                        .HasColumnType("smallint")
+                        .HasColumnName("rating");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_feedback");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_feedback_conversation");
+
+                    b.HasIndex("MessageId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_feedback_message");
+
+                    b.ToTable("feedback", "assistant", t =>
+                        {
+                            t.HasCheckConstraint("ck_feedback_rating", "rating IN (-1, 1)");
+
+                            t.HasCheckConstraint("ck_feedback_reason", "reason IS NULL OR char_length(reason) BETWEEN 1 AND 500");
+                        });
+                });
+
+            modelBuilder.Entity("server.Modules.Assistant.Domain.Message", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("CacheReadTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("cache_read_tokens");
+
+                    b.Property<int?>("CacheWriteTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("cache_write_tokens");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("json")
+                        .HasColumnName("content");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DisplayText")
+                        .HasColumnType("text")
+                        .HasColumnName("display_text");
+
+                    b.Property<int?>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<int?>("FirstTokenMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("first_token_ms");
+
+                    b.Property<int?>("InputTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("input_tokens");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model");
+
+                    b.Property<int?>("OutputTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("output_tokens");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role");
+
+                    b.Property<int>("Seq")
+                        .HasColumnType("integer")
+                        .HasColumnName("seq");
+
+                    b.Property<string>("StopReason")
+                        .HasColumnType("text")
+                        .HasColumnName("stop_reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_messages");
+
+                    b.HasIndex("ConversationId", "Seq")
+                        .IsUnique()
+                        .HasDatabaseName("ux_messages_conversation_seq");
+
+                    b.ToTable("messages", "assistant", t =>
+                        {
+                            t.HasCheckConstraint("ck_messages_content", "json_typeof(content) = 'array'");
+
+                            t.HasCheckConstraint("ck_messages_display_text", "display_text IS NULL OR char_length(display_text) <= 8000");
+
+                            t.HasCheckConstraint("ck_messages_kind", "kind IN ('text', 'model', 'tool_results')");
+
+                            t.HasCheckConstraint("ck_messages_role", "role IN ('user', 'assistant')");
+
+                            t.HasCheckConstraint("ck_messages_role_kind", "(role = 'user' AND kind IN ('text', 'tool_results')) OR (role = 'assistant' AND kind = 'model')");
+
+                            t.HasCheckConstraint("ck_messages_seq", "seq >= 1");
+
+                            t.HasCheckConstraint("ck_messages_stop_reason", "stop_reason IS NULL OR char_length(stop_reason) BETWEEN 1 AND 40");
+
+                            t.HasCheckConstraint("ck_messages_tokens", "COALESCE(input_tokens, 0) >= 0 AND COALESCE(output_tokens, 0) >= 0 AND COALESCE(cache_read_tokens, 0) >= 0 AND COALESCE(cache_write_tokens, 0) >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("server.Modules.Assistant.Domain.ToolCall", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("Input")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("input");
+
+                    b.Property<bool>("IsError")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_error");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("ResultSummary")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("result_summary");
+
+                    b.Property<string>("ToolUseId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tool_use_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tool_calls");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_tool_calls_conversation");
+
+                    b.HasIndex("MessageId")
+                        .HasDatabaseName("ix_tool_calls_message");
+
+                    b.HasIndex("Name", "CreatedAt")
+                        .HasDatabaseName("ix_tool_calls_name_created");
+
+                    b.ToTable("tool_calls", "assistant", t =>
+                        {
+                            t.HasCheckConstraint("ck_tool_calls_duration", "duration_ms >= 0");
+
+                            t.HasCheckConstraint("ck_tool_calls_input", "jsonb_typeof(input) = 'object'");
+
+                            t.HasCheckConstraint("ck_tool_calls_name", "name ~ '^[a-z][a-z0-9_]{0,63}$'");
+
+                            t.HasCheckConstraint("ck_tool_calls_tool_use_id", "char_length(tool_use_id) BETWEEN 1 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("server.Modules.Assistant.Domain.UsageDaily", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Model")
+                        .HasColumnType("text")
+                        .HasColumnName("model");
+
+                    b.Property<long>("CacheReadTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cache_read_tokens");
+
+                    b.Property<long>("CacheWriteTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cache_write_tokens");
+
+                    b.Property<int>("Conversations")
+                        .HasColumnType("integer")
+                        .HasColumnName("conversations");
+
+                    b.Property<long>("CostMicroUsd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cost_micro_usd");
+
+                    b.Property<int>("Errors")
+                        .HasColumnType("integer")
+                        .HasColumnName("errors");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("input_tokens");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("output_tokens");
+
+                    b.Property<int>("Refusals")
+                        .HasColumnType("integer")
+                        .HasColumnName("refusals");
+
+                    b.Property<int>("Requests")
+                        .HasColumnType("integer")
+                        .HasColumnName("requests");
+
+                    b.HasKey("Day", "Model")
+                        .HasName("pk_usage_daily");
+
+                    b.ToTable("usage_daily", "assistant", t =>
+                        {
+                            t.HasCheckConstraint("ck_usage_daily_model", "char_length(model) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("ck_usage_daily_non_negative", "requests >= 0 AND conversations >= 0 AND input_tokens >= 0 AND output_tokens >= 0 AND cache_read_tokens >= 0 AND cache_write_tokens >= 0 AND cost_micro_usd >= 0 AND refusals >= 0 AND errors >= 0");
+                        });
+                });
+
             modelBuilder.Entity("server.Modules.Audit.Domain.AdminAction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -260,6 +600,12 @@ namespace server.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id")
                         .HasName("pk_products");
@@ -1944,6 +2290,60 @@ namespace server.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_order_status_history_transition", "from_status IS DISTINCT FROM to_status");
                         });
+                });
+
+            modelBuilder.Entity("server.Modules.Assistant.Domain.Conversation", b =>
+                {
+                    b.HasOne("server.Modules.Identity.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_conversations_users_user_id");
+                });
+
+            modelBuilder.Entity("server.Modules.Assistant.Domain.Feedback", b =>
+                {
+                    b.HasOne("server.Modules.Assistant.Domain.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_feedback_conversations_conversation_id");
+
+                    b.HasOne("server.Modules.Assistant.Domain.Message", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_feedback_messages_message_id");
+                });
+
+            modelBuilder.Entity("server.Modules.Assistant.Domain.Message", b =>
+                {
+                    b.HasOne("server.Modules.Assistant.Domain.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_messages_conversations_conversation_id");
+                });
+
+            modelBuilder.Entity("server.Modules.Assistant.Domain.ToolCall", b =>
+                {
+                    b.HasOne("server.Modules.Assistant.Domain.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_calls_conversations_conversation_id");
+
+                    b.HasOne("server.Modules.Assistant.Domain.Message", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_calls_messages_message_id");
                 });
 
             modelBuilder.Entity("server.Modules.Audit.Domain.AdminAction", b =>

@@ -37,15 +37,38 @@ public sealed class AdminOrdersHandler
     private static string S<T>(T value) where T : struct, Enum => SnakeCaseEnumConverter<T>.ToProvider(value);
 
     /// <summary>
-    /// Mới nhất trước. <paramref name="query"/>: đúng mã đơn (DX…) ⇒ tra index mã; còn lại khớp một phần email/tên khách.
-    /// Phân trang offset (admin cần tổng số); lọc theo trạng thái dùng index <c>ix_orders_status_created</c>.
+    /// Mới nhất trước. Phân trang offset (admin cần tổng số); lọc theo trạng thái dùng index <c>ix_orders_status_created</c>.
+    /// Bộ lọc dùng chung với file xuất CSV (<see cref="Filter"/>).
     /// </summary>
-    public async Task<Result<PagedResult<AdminOrderSummary>>> ListAsync(string? status, string? query, PageRequest page, CancellationToken ct)
+    public async Task<Result<PagedResult<AdminOrderSummary>>> ListAsync(AdminOrderFilter filter, PageRequest page, CancellationToken ct)
     {
-        IQueryable<Order> q = _db.Set<Order>().AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(status))
+        Result<IQueryable<Order>> filtered = Filter(_db.Set<Order>().AsNoTracking(), filter);
+        if (filtered.IsFailure)
         {
-            if (!SnakeCaseEnumConverter<OrderStatus>.TryFromProvider(status.Trim(), out OrderStatus s))
+            return filtered.Error;
+        }
+
+        IQueryable<Order> q = filtered.Value;
+        int total = await q.CountAsync(ct);
+        var rows = await q.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
+            .Skip(page.Skip).Take(page.PageSize)
+            .Select(o => new { o.Code, o.Status, o.CustomerName, o.CustomerEmail, o.TotalVnd, ItemCount = o.Items.Count, o.CreatedAt, o.PaidAt })
+            .ToListAsync(ct);
+        return new PagedResult<AdminOrderSummary>(
+            rows.Select(r => new AdminOrderSummary(r.Code, S(r.Status), r.CustomerName, r.CustomerEmail, r.TotalVnd, r.ItemCount, r.CreatedAt, r.PaidAt)).ToList(),
+            page.Page, page.PageSize, total);
+    }
+
+    /// <summary>
+    /// Bộ lọc của trang Đơn hàng — dùng chung cho danh sách và file xuất (PR-25) để "xuất đúng những gì đang thấy".
+    /// <c>q</c>: đúng mã đơn (DX…) ⇒ tra index mã; còn lại khớp một phần email/tên khách/mã.
+    /// <c>from</c>/<c>to</c>: ngày TẠO đơn theo giờ Việt Nam, tính cả hai đầu.
+    /// </summary>
+    internal static Result<IQueryable<Order>> Filter(IQueryable<Order> q, AdminOrderFilter filter)
+    {
+        if (!string.IsNullOrWhiteSpace(filter.Status))
+        {
+            if (!SnakeCaseEnumConverter<OrderStatus>.TryFromProvider(filter.Status.Trim(), out OrderStatus s))
             {
                 return Error.Validation("sales.bad_status", "Trạng thái không hợp lệ.",
                     new Dictionary<string, string[]> { ["status"] = ["pending_payment | paid | fulfilled | cancelled | refunded"] });
@@ -54,7 +77,36 @@ public sealed class AdminOrdersHandler
             q = q.Where(o => o.Status == s);
         }
 
-        string? term = query?.Trim();
+        // Ngoài khoảng hợp lý ⇒ 400 thay vì 500: 0001-01-01 đổi sang UTC lùi về năm 0, 9999-12-31 + 1 ngày tràn
+        // (review PR #25 mục L1).
+        foreach ((string field, DateOnly? day) in new[] { ("from", filter.From), ("to", filter.To) })
+        {
+            if (day is { } d && (d < MinFilterDay || d > MaxFilterDay))
+            {
+                return Error.Validation("sales.bad_range", "Ngày ngoài khoảng cho phép.",
+                    new Dictionary<string, string[]> { [field] = [$"Từ {MinFilterDay:yyyy-MM-dd} đến {MaxFilterDay:yyyy-MM-dd}."] });
+            }
+        }
+
+        if (filter.From is { } from && filter.To is { } to && from > to)
+        {
+            return Error.Validation("sales.bad_range", "Ngày bắt đầu sau ngày kết thúc.",
+                new Dictionary<string, string[]> { ["from"] = ["Ngày bắt đầu phải trước hoặc bằng ngày kết thúc."] });
+        }
+
+        if (filter.From is { } f)
+        {
+            DateTimeOffset start = StartOfVietnamDay(f);
+            q = q.Where(o => o.CreatedAt >= start);
+        }
+
+        if (filter.To is { } t)
+        {
+            DateTimeOffset end = StartOfVietnamDay(t.AddDays(1));
+            q = q.Where(o => o.CreatedAt < end);
+        }
+
+        string? term = filter.Q?.Trim();
         if (!string.IsNullOrEmpty(term))
         {
             string upper = term.ToUpperInvariant();
@@ -71,15 +123,15 @@ public sealed class AdminOrdersHandler
             }
         }
 
-        int total = await q.CountAsync(ct);
-        var rows = await q.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
-            .Skip(page.Skip).Take(page.PageSize)
-            .Select(o => new { o.Code, o.Status, o.CustomerName, o.CustomerEmail, o.TotalVnd, ItemCount = o.Items.Count, o.CreatedAt, o.PaidAt })
-            .ToListAsync(ct);
-        return new PagedResult<AdminOrderSummary>(
-            rows.Select(r => new AdminOrderSummary(r.Code, S(r.Status), r.CustomerName, r.CustomerEmail, r.TotalVnd, r.ItemCount, r.CreatedAt, r.PaidAt)).ToList(),
-            page.Page, page.PageSize, total);
+        return Result.Success(q);
     }
+
+    internal static readonly DateOnly MinFilterDay = new(2020, 1, 1);
+    internal static readonly DateOnly MaxFilterDay = new(2100, 12, 31);
+
+    /// <summary>00:00 giờ Việt Nam (UTC+7, không có giờ mùa hè) của <paramref name="day"/>, dạng UTC cho Npgsql.</summary>
+    internal static DateTimeOffset StartOfVietnamDay(DateOnly day)
+        => new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), SalesOverviewHandler.VietnamOffset).ToUniversalTime();
 
     public async Task<Result<AdminOrderDetail>> GetAsync(string code, CancellationToken ct)
     {

@@ -26,6 +26,18 @@ public class CorsTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Web_can_read_total_count_file_name_and_retry_after()
+    {
+        // PR-25b (review PR #25 mục M1): web khác origin chỉ đọc được header được liệt kê.
+        HttpResponseMessage response = await SendAsync(HttpMethod.Get, "/api/health", AllowedOrigin);
+        string exposed = Header(response, "Access-Control-Expose-Headers") ?? "";
+        foreach (string h in new[] { "Location", "X-Total-Count", "Content-Disposition", "Retry-After" })
+        {
+            Assert.Contains(h, exposed.Split(',', StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
     public async Task Foreign_origin_gets_no_cors_headers()
     {
         HttpResponseMessage response = await SendAsync(HttpMethod.Get, "/api/health", ForeignOrigin);

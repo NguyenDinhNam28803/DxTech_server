@@ -277,6 +277,41 @@ mô tả sản phẩm, tách endpoint `PUT …/products/{id}/content` với poli
   - Có dòng `variant.price_change` đúng `before/after`.
 - Cố ý phá: bỏ chụp giá ở OrderItem (đơn cũ đổi theo) · bỏ thứ tự 2 câu ở B4 · ghi nhật ký thiếu giá cũ.
 
+## B8. Ghi chú triển khai (02/12/2026, sau khi code PR-24)
+
+Những điểm lệch hoặc bổ sung so với B1–B7, kèm lý do:
+
+| # | Thiết kế ban đầu | Thực tế | Lý do |
+|---|---|---|---|
+| 1 | "Không migration" | Có migration `Catalog_ProductVersion`, nhưng **không sinh SQL** (chỉ ghi lịch sử EF) | `Product` chưa có thuộc tính `Version` ánh xạ `xmin`. `xmin` là cột hệ thống của PostgreSQL nên EF chỉ cập nhật snapshot model. Đã kiểm tra bằng `dotnet ef migrations script` |
+| 2 | `imageUrl` chỉ `/media/…` | Nhận `/media/…` **và** `/products/…` | Dữ liệu mẫu (seed) đang dùng `/products/*.svg`. Nếu chỉ nhận `/media`, admin mở rồi lưu một sản phẩm mẫu sẽ bị báo lỗi ảnh. Cả hai đều là đường dẫn nội bộ một cấp, không có `..`, không có host |
+| 3 | SKU luôn kiểm tra regex | SKU **không đổi** thì không kiểm tra lại định dạng | Dữ liệu cũ có thể theo luật cũ. Bắt sửa SKU chỉ để đổi giá sẽ làm hỏng đối chiếu key/đơn |
+| 4 | Đổi cách giao (delivery) không nhắc | 422 `catalog.delivery_has_stock` nếu gói còn key `available` | Đổi `license_key` → `manual` khi còn key thì key đã nhập sẽ không bao giờ được giao |
+| 5 | Gói mặc định: chỉ chạy hai câu UPDATE | Thêm 422 `catalog.variant_inactive`: gói đang tắt không được làm gói mặc định | Trang bán chọn gói mặc định để hiển thị trước. Gói tắt mà là mặc định thì khách thấy gói không mua được |
+| 6 | Không nói gói đầu tiên | Gói **đầu tiên** của sản phẩm tự thành gói mặc định | Tránh sản phẩm có gói nhưng không có gói mặc định |
+| 7 | — | **S1** (code review Phase 4) làm luôn ở PR này: top sản phẩm gom theo gói ở SQL, rồi theo **sản phẩm hiện tại** ở bộ nhớ (qua `IVariantDirectory.GetProductsAsync`, có `IgnoreQueryFilters` để gói đã xoá vẫn gom đúng). `TopProduct` thêm `ProductId` | PR-24 cho đổi tên sản phẩm. Nếu vẫn gom theo tên chụp trên đơn thì một sản phẩm bị tách thành hai dòng |
+| 8 | 409 `sales.price_changed` "kèm báo giá mới" | Chỉ trả mã lỗi và tổng mới trong `detail`. Web gọi lại `POST /api/cart/quote` để lấy báo giá đầy đủ | Không lặp cấu trúc báo giá trong ProblemDetails. Web vốn đã có luồng quote |
+| 9 | — | Sửa sản phẩm/gói mà **không có trường nào đổi** thì không ghi nhật ký và không tăng version | Bấm "Lưu" hai lần không tạo dòng nhật ký rác |
+| 10 | — | Sửa gói ghi **hai** loại nhật ký tách nhau: `variant.price_change` (chỉ giá) và `variant.update` (các trường khác, chỉ trường đổi) | Trang lịch sử giá lọc theo `action` mà không phải đọc JSON |
+
+**Mã lỗi PR-24:**
+
+| HTTP | Mã | Khi nào |
+|---|---|---|
+| 400 | `catalog.invalid` | Lỗi dữ liệu, kèm `errors` theo từng trường. Gồm cả việc đổi slug |
+| 404 | `catalog.product_not_found` / `catalog.variant_not_found` | Không có, hoặc đã xoá |
+| 409 | `catalog.slug_taken` / `catalog.sku_taken` | Trùng. Kiểm tra trước, và bắt cả vi phạm unique index khi hai request đua nhau |
+| 409 | `catalog.product_changed` / `catalog.variant_changed` | Lệch `version` (`xmin`) |
+| 409 | `sales.price_changed` | `expectedTotalVnd` khác tổng hiện tại |
+| 422 | `catalog.price_change_large` | Giá đổi > 50 % mà thiếu `confirmLargeChange` |
+| 422 | `catalog.has_stock` / `catalog.has_pending_orders` | Xoá khi còn key hoặc còn đơn chờ thanh toán |
+| 422 | `catalog.delivery_has_stock` / `catalog.variant_inactive` | Như mục 4 và 5 ở bảng trên |
+
+**Test:**
+- Unit `CatalogRulesTests`: 40 ca.
+- Integration `AdminCatalogApiTests`: 10 ca, phủ toàn bộ B7, thêm S1, xoá có đơn chờ, tắt sản phẩm ⇒ trang bán 404, slug dùng lại được sau khi xoá.
+- "Bỏ chụp giá ở OrderItem" không phá thử được: giá chụp nằm trong constructor `OrderItem` của PR-11 và không có đường đọc giá hiện tại để "quên" chụp. Test "đơn cũ giữ giá cũ" vẫn khoá hành vi này.
+
 ---
 
 # Phần C — PR-25: Xuất CSV
@@ -342,6 +377,53 @@ ISO 8601 theo giờ Việt Nam (`2026-12-01 14:05:00`).
   - 51.000 dòng ⇒ 422.
   - Lần xuất thứ 11 trong giờ ⇒ 429.
 - Cố ý phá: bỏ bước thoát `=` ⇒ test chèn công thức đỏ.
+
+## C6. Ghi chú triển khai (02/12/2026, sau khi code PR-25)
+
+**Đã duyệt trong chat 02/12: phương án A cho hạn mức xuất.**
+
+| # | Thiết kế ban đầu | Thực tế | Lý do |
+|---|---|---|---|
+| 1 | `api/admin/sales/orders/export`, `…/sales/customers/export` | `api/admin/orders/export`, `api/admin/customers/export` | Đi cùng route thật của trang danh sách (`api/admin/orders`, `api/admin/customers`, PR-22). Đoạn literal `export` được ưu tiên hơn `{code}`, nên không đụng route chi tiết đơn |
+| 2 | Hạn mức "10 lần / admin / giờ" dùng rate limiter của PR-8 | **Phương án A**: đếm dòng `export.*` của admin trong nhật ký 1 giờ qua (`IAdminAudit.CountSinceAsync`), dưới khoá `pg_advisory_xact_lock(hashtext('sales.export'), hashtext(adminId))`. Vượt thì trả 429 `sales.export_rate_limited` (`ErrorType.TooManyRequests` mới) | Rate limiter chạy **trước** bước xác thực (`Program.cs`) nên chỉ chia được theo IP: mọi admin trong một văn phòng sẽ dùng chung 10 lần, và bộ đếm mất khi restart. Đếm trên nhật ký thì đúng theo từng người và bền. Khoá advisory làm 2 request song song của cùng admin xếp hàng, nên không cùng lọt ở lần thứ 10 |
+| 3 | Không nói về `from`/`to` của trang danh sách | Thêm `from`/`to` (ngày **tạo** đơn theo giờ VN, tính cả hai đầu) cho **cả** `GET orders` và file xuất, qua một hàm lọc dùng chung `AdminOrdersHandler.Filter`. `from > to` trả 400 `sales.bad_range` | "Xuất đúng những gì đang thấy" được bảo đảm bằng code. Danh sách khách dùng chung `UserDirectory.Filter` theo cùng cách |
+| 4 | Hoá đơn VAT: công ty, MST, địa chỉ, email | Lấy từ `Order.VatInfo` (ảnh chụp lúc đặt) | Đúng như thiết kế. File khách hàng thì lấy công ty/MST của **tài khoản** (thêm `TaxCode` vào `UserDirectoryEntry`) |
+| 5 | Thứ tự: kiểm tra rồi ghi file | Thứ tự cố định: khoá → hạn mức → đếm dòng → ghi nhật ký **và commit** → mới gửi byte đầu tiên | Khi đã gửi byte đầu tiên thì không còn đổi được mã HTTP thành lỗi. Ghi nhật ký trước khi dữ liệu rời server: file hỏng giữa chừng vẫn được tính là đã xuất (thà ghi thừa còn hơn mất dấu) |
+| 6 | "Ghi thẳng ra `Response.Body` bằng `StreamWriter`" | `CsvWriter` gom từng dòng vào bộ nhớ rồi `WriteAsync` | Kestrel cấm ghi đồng bộ, mà `StreamWriter.Write` sẽ tự flush **đồng bộ** khi bộ đệm đầy, làm file lớn hỏng giữa chừng. Có unit test dùng luồng ném lỗi khi bị ghi đồng bộ |
+| 7 | 51.000 dòng ⇒ 422 (test) | Giới hạn cấu hình được qua `Sales:MaxExportRows` (mặc định 50.000) và `Sales:ExportsPerAdminPerHour` (10). Test đặt giới hạn 2 dòng | Không phải tạo 51.000 đơn trong test |
+| 8 | S6: `Take(200)` + `total` | `Take(200)` đã có sẵn từ PR-22. Thêm header `X-Total-Count`, giữ kiểu trả về là mảng. Cỡ trang đọc từ `Payments:UnresolvedPageSize` (mặc định 200, kẹp 1–1000) | Web đang chạy không hỏng. Test đặt cỡ trang 3 thay vì tạo 201 khoản lệch trong DB dùng chung. Badge trên web chuyển sang số `unresolvedPayments` của `overview` trong PR-C6. **Lưu ý:** danh sách xếp cũ nhất trước, nên khi tồn đọng quá 200 khoản thì các khoản mới nhất không hiện. Đề xuất thêm tìm kiếm `q` (theo nội dung chuyển khoản hoặc số tiền) ở PR sau |
+
+**Mã lỗi PR-25:**
+- 400: `sales.bad_status`, `sales.bad_range`, `identity.bad_role`.
+- 422: `sales.export_too_large`.
+- 429: `sales.export_rate_limited`.
+
+Lỗi đầu vào và lỗi vượt giới hạn **không** ghi nhật ký và không tính vào hạn mức.
+
+## C7. PR-25b — sửa theo code review PR #25 (03/12/2026)
+
+Nguồn: `DXTechs-Code-review-PR25-02-12-2026`. Backend Lead chọn **hướng 2** cho lỗi MST: thêm định dạng `.xlsx`.
+
+| Mục review | Đã sửa | Ghi chú / trade-off |
+|---|---|---|
+| **M2** MST mất số 0 khi mở CSV bằng Excel | Hai endpoint xuất nhận thêm `format=csv` (mặc định) hoặc `format=xlsx`. Trong XLSX, mọi ô văn bản là `inlineStr` nên Excel không tự đổi sang số. Tiền là ô số `#,##0`, ngày là ô ngày (giờ Việt Nam). Dòng tiêu đề in đậm, cố định khi cuộn | CSV giữ nguyên để tương thích ngược và cho công cụ đọc tự động. Trong XLSX, văn bản không bao giờ thành công thức, nên **không** thêm `'` như CSV (đồng thời hết luôn N4 khi dùng XLSX) |
+| — cách ghi XLSX | **Không dùng Open XML SDK trong server.** Server tự ghi gói OOXML tối thiểu (6 phần) bằng `ZipArchive` chế độ Create và `XmlWriter`, đều có sẵn trong .NET | SDK cần đọc lại gói khi thêm phần, nên gói phải mở chế độ đọc-ghi. Khi đó `ZipArchive` giữ toàn bộ trang tính trong RAM. Đo cùng phương pháp (`GC.GetTotalMemory(true)`, 50.000 dòng × 22 cột): **SDK giữ 96,4 MB mỗi lượt xuất, cách tự ghi giữ 0,3 MB**. SDK `DocumentFormat.OpenXml` 3.5.1 (Microsoft) chỉ là phụ thuộc của **test**, dùng `OpenXmlValidator` để kiểm lược đồ. Đã đối chiếu thêm bằng openpyxl và LibreOffice: MST là chuỗi, ngày và tiền đúng kiểu |
+| — luồng ghi | XLSX ghi vào file tạm (`DeleteOnClose`) rồi chép **bất đồng bộ** sang response | Zip chỉ hoàn chỉnh khi có mục lục ở cuối, và Kestrel cấm ghi đồng bộ. Lỗi giữa chừng thì **không byte nào được gửi**, client nhận 500 ProblemDetails thay vì một file hỏng. Đánh đổi: file tạm trên đĩa, cỡ vài MB cho 50.000 dòng |
+| **M1** CORS | `WithExposedHeaders("Location", "X-Total-Count", "Content-Disposition", "Retry-After")` | Endpoint vẫn yêu cầu quyền admin; expose chỉ cho phép JS của origin hợp lệ **đọc** header. Có test CORS riêng |
+| **L1** ngày biên trả 500 | `from`/`to` ngoài khoảng 2020-01-01 … 2100-12-31 trả 400 `sales.bad_range` | Áp dụng cho cả danh sách và file xuất (bộ lọc dùng chung) |
+| **L3** thiếu `Retry-After` | 429 kèm header `Retry-After` (giây) và trường `retryAfterSeconds` | Thời điểm thử lại = lần xuất thứ *N* (N = hạn mức), tính từ mới nhất, cộng 1 giờ. Hợp đồng `IAdminAudit.CountSinceAsync` đổi thành `RecentAsync(…, take)`: một truy vấn lấy tối đa N mốc thời gian |
+| **N1** trạng thái tiếng Anh | Nhãn giống web: trạng thái đơn theo `format.ts`, vai trò và trạng thái tài khoản theo `CustomersPanel.vue` | Kế toán lọc file bằng đúng chữ đang thấy trên màn hình |
+| **N2** cỡ trang S6 đọc thẳng `IConfiguration` | Thêm `AdminPaymentsOptions` (`Payments:UnresolvedPageSize`, khoảng 1–1000) với `ValidateOnStart`. `SalesOptions` thêm `[Range]` cho `MaxExportRows` (1–1.000.000) và `ExportsPerAdminPerHour` (1–1000) | Cấu hình sai thì API **không khởi động**, thay vì mọi request trả 500 |
+| **N3** danh sách khách tải cả entity `User` | `UserDirectory` chiếu đúng 9 cột hiển thị, không nạp `password_hash` | |
+| **L2** index theo `created_at` | **Chưa làm**, dời sang Phase 5 | Cần migration. Hiện mới có vài trăm dòng nhật ký nên chưa cần |
+| **N5** `rowCount` gần đúng | Giữ nguyên (chấp nhận) | |
+
+**Mã lỗi thêm ở PR-25b:** 400 `sales.bad_format` (field `format`: `csv | xlsx`). `sales.bad_range` nay bao cả trường hợp ngày ngoài khoảng.
+
+**Test:**
+- Unit: 317 (thêm 19 cho `XlsxWriter`).
+- Integration: 366 (thêm 11).
+- 12 chỗ cố ý làm hỏng: 11 chỗ bị test bắt. Chỗ còn lại là điều kiện thừa (`XmlConvert.IsXmlChar` vốn đã loại nửa cặp surrogate), nên đã xoá điều kiện đó.
 
 ---
 

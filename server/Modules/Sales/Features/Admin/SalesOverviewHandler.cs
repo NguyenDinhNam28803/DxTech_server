@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using server.Infrastructure.Persistence;
 using server.Infrastructure.Persistence.Conversions;
+using server.Modules.Catalog.Contracts;
 using server.Modules.Identity.Contracts;
 using server.Modules.Payments.Contracts;
 using server.Modules.Sales.Domain;
@@ -22,13 +23,15 @@ public sealed class SalesOverviewHandler
     private readonly AppDbContext _db;
     private readonly IUserDirectory _users;
     private readonly IPaymentLedger _payments;
+    private readonly IVariantDirectory _variants;
     private readonly TimeProvider _time;
 
-    internal SalesOverviewHandler(AppDbContext db, IUserDirectory users, IPaymentLedger payments, TimeProvider time)
+    internal SalesOverviewHandler(AppDbContext db, IUserDirectory users, IPaymentLedger payments, IVariantDirectory variants, TimeProvider time)
     {
         _db = db;
         _users = users;
         _payments = payments;
+        _variants = variants;
         _time = time;
     }
 
@@ -72,14 +75,25 @@ public sealed class SalesOverviewHandler
             .Select(g => new { Status = g.Key, N = g.Count() })
             .ToListAsync(ct);
 
-        var top = await (from i in _db.Set<OrderItem>().AsNoTracking()
-                         join o in _db.Set<Order>().AsNoTracking() on i.OrderId equals o.Id
-                         where o.PaidAt >= start && o.PaidAt < end && (o.Status == OrderStatus.Paid || o.Status == OrderStatus.Fulfilled)
-                         group i by i.ProductNameSnapshot into g
-                         select new { Name = g.Key, Quantity = g.Sum(x => x.Quantity), Revenue = g.Sum(x => x.LineTotalVnd) })
-            .OrderByDescending(x => x.Revenue).ThenBy(x => x.Name)
-            .Take(TopProductCount)
+        // S1 (code review Phase 4): gom theo gói ở SQL rồi theo sản phẩm hiện tại ở bộ nhớ — số dòng = số gói đã bán
+        // trong kỳ (vài chục), không phải số đơn. Gom theo tên chụp lúc đặt thì đổi tên sản phẩm (PR-24) tách một sản
+        // phẩm thành hai dòng, còn hai sản phẩm trùng tên bị cộng chung.
+        var byVariant = await (from i in _db.Set<OrderItem>().AsNoTracking()
+                               join o in _db.Set<Order>().AsNoTracking() on i.OrderId equals o.Id
+                               where o.PaidAt >= start && o.PaidAt < end && (o.Status == OrderStatus.Paid || o.Status == OrderStatus.Fulfilled)
+                               group i by i.VariantId into g
+                               select new { VariantId = g.Key, Name = g.Max(x => x.ProductNameSnapshot), Quantity = g.Sum(x => x.Quantity), Revenue = g.Sum(x => x.LineTotalVnd) })
             .ToListAsync(ct);
+        IReadOnlyDictionary<Guid, VariantProductRef> products = await _variants.GetProductsAsync(byVariant.Select(v => v.VariantId).ToList(), ct);
+        List<TopProduct> top = byVariant
+            .Select(v => products.TryGetValue(v.VariantId, out VariantProductRef? p)
+                ? (Key: p.ProductId.ToString(), Id: (Guid?)p.ProductId, Name: p.ProductName, v.Quantity, v.Revenue)
+                : (Key: "name:" + v.Name, Id: null, v.Name, v.Quantity, v.Revenue))
+            .GroupBy(x => x.Key)
+            .Select(g => new TopProduct(g.First().Name, g.Sum(x => x.Quantity), g.Sum(x => x.Revenue), g.First().Id))
+            .OrderByDescending(t => t.RevenueVnd).ThenBy(t => t.ProductName, StringComparer.Ordinal)
+            .Take(TopProductCount)
+            .ToList();
 
         int pending = await _db.Set<Order>().CountAsync(o => o.Status == OrderStatus.PendingPayment, ct);
         int awaiting = await _db.Set<Order>().CountAsync(o => o.Status == OrderStatus.Paid, ct);
@@ -89,7 +103,7 @@ public sealed class SalesOverviewHandler
             Enum.GetValues<OrderStatus>()
                 .Select(s => new StatusCount(SnakeCaseEnumConverter<OrderStatus>.ToProvider(s), statuses.Where(x => x.Status == s).Sum(x => x.N)))
                 .ToList(),
-            top.Select(t => new TopProduct(t.Name, t.Quantity, t.Revenue)).ToList(),
+            top,
             pending, awaiting, await _payments.CountUnresolvedAsync(ct), await _users.CountCustomersCreatedAsync(start, end, ct), now);
     }
 

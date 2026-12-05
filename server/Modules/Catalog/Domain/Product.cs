@@ -62,6 +62,12 @@ internal sealed class Product : IAuditable, ISoftDeletable
 
     public List<ProductVariant> Variants { get; } = [];
 
+    /// <summary>
+    /// Concurrency token — cột hệ thống <c>xmin</c> (PR-24): hai admin sửa cùng sản phẩm ⇒ người lưu sau nhận 409.
+    /// Không cần cột mới: Npgsql không sinh SQL cho <c>xmin</c>, migration chỉ cập nhật snapshot.
+    /// </summary>
+    public uint Version { get; private set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }

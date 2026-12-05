@@ -15,7 +15,9 @@ public sealed record DailySales(DateOnly Date, long RevenueVnd, int Orders);
 
 public sealed record StatusCount(string Status, int Count);
 
-public sealed record TopProduct(string ProductName, int Quantity, long RevenueVnd);
+/// <param name="ProductId">Sản phẩm hiện tại (gom mọi gói của nó); <c>null</c> nếu gói không còn trong Catalog (chỉ còn tên chụp trên đơn).</param>
+/// <param name="ProductName">Tên hiện tại trong Catalog — đổi tên sản phẩm không làm tách thành hai dòng.</param>
+public sealed record TopProduct(string ProductName, int Quantity, long RevenueVnd, Guid? ProductId = null);
 
 /// <summary>
 /// Trang tổng quan admin. <see cref="Previous"/> là khoảng liền trước cùng độ dài để tính tăng/giảm.
@@ -68,6 +70,9 @@ public sealed record AdminFulfillRequest(string? Note);
 
 /// <param name="PaidOrders">Đơn đã trả tiền (paid/fulfilled).</param>
 /// <param name="SpentVnd">Tổng tiền các đơn đó.</param>
+/// <summary>Bộ lọc trang Đơn hàng (và file xuất). <paramref name="From"/>/<paramref name="To"/>: ngày tạo theo giờ Việt Nam, tính cả hai đầu.</summary>
+public sealed record AdminOrderFilter(string? Status = null, string? Q = null, DateOnly? From = null, DateOnly? To = null);
+
 public sealed record AdminCustomer(
     Guid Id, string Email, string FullName, string Role, string Status, string? CompanyName,
     DateTimeOffset CreatedAt, DateTimeOffset? LastLoginAt, int PaidOrders, long SpentVnd, DateTimeOffset? LastOrderAt);

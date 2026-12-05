@@ -262,13 +262,57 @@ $C run --rm --no-deps api --seed-demo --dry-run
 $C run --rm --no-deps api --seed-demo
 $C run --rm --no-deps api --seed-content --dry-run
 $C run --rm --no-deps api --seed-content
+# seed-content từ DXTechs@1c90ff8: chủ đề +9 (bỏ qua 0), bài +119 (bỏ qua 0), tác giả admin@dxtechs.com
 ```
 
-`--seed-content` cần có admin trước và nạp bài/chủ đề từ `Modules/Content/Seeding/content-seed.json`. Seed không tự chạy khi API khởi động.
+Dữ liệu nằm trong `server/Modules/Content/Seeding/content-seed.json`, sinh lại từ repo client bằng
+`node --experimental-strip-types --no-warnings tools/content-export/export-content.mjs <repo-client> > server/Modules/Content/Seeding/content-seed.json`.
+Ảnh bìa vẫn là URL ngoài (`cover_image_url`) cho tới CT-3 (nhập vào thư viện ảnh). Web chưa đọc từ API cho tới CT-C1.
 
-### License keys
+## API nội dung công khai (ADR-015, CT-2)
 
-License encryption keys/HMAC key phải tồn tại và được backup tách khỏi DB trước khi nhập key thật. Thiếu cấu hình bắt buộc thì API production không khởi động; mất encryption key có thể khiến key trong DB không giải mã được.
+Chỉ bài **đã đăng** (`status = published` và `published_at <= now`) — bản nháp, lưu trữ, hẹn giờ chưa tới giờ đều 404.
+GET trả `Cache-Control: public, max-age=60` ⇒ bài mới đăng hiện trên web sau tối đa 1 phút. `type`: `news · solution · training · resource · glossary · page`.
+
+| Method · Path | Kết quả |
+|---|---|
+| `GET /api/content/topics?type=solution` | Cây chủ đề + các trang cấp 1 (ý chính, ghi chú nổi bật, hạng mục con) — đủ để web dựng menu, không cần gọi từng trang |
+| `GET /api/content/posts?type=news&topic=&q=&cursor=&limit=&sort=&include=` | Mới nhất trước + `nextCursor`; `topic` gồm chủ đề con; `q` tìm không dấu cả chữ trong khối; `sort=order` theo thứ tự biên tập; `include=blocks` kèm khối nội dung (thẻ thuật ngữ, sách, tài liệu) |
+| `GET /api/content/posts/{type}/{slug}` | Chi tiết: khối nội dung, ý chính, breadcrumb, trang cha/con, ảnh. Slug cũ ⇒ **301**. Trang cha chưa đăng ⇒ hạng mục con cũng 404 |
+| `GET /api/content/featured?type=training&limit=6` | Bài nổi bật (thẻ trang chủ) |
+| `GET /api/content/courses/{slug}/sessions` | Lịch khai giảng còn mở/đã đủ chỗ từ hôm nay (giờ Việt Nam) |
+| `POST /api/content/leads` | Đăng ký tư vấn/khoá học: 202 · 400 thiếu/sai · 422 chưa mở · 429 quá 5 lần/giờ/IP |
+| `GET /api/content/sitemap.xml` | Trang tĩnh + bài có trang riêng + chủ đề + sản phẩm đang bán |
+
+**Form lead đóng mặc định**: `CONTENT_LEADS_CONSENT_VERSION` trong `.env` trống ⇒ 422 `content.leads_unavailable`. Khi pháp chế duyệt
+văn bản đồng ý (NĐ 13/2023), đặt mã phiên bản (ví dụ `2026-12-v1`) — mỗi lead lưu kèm phiên bản + thời điểm đồng ý. Lọc bot rẻ:
+trường bẫy `website` và `elapsedMs` < 3 giây ⇒ trả 202 nhưng không ghi.
+
+## API quản trị nội dung (ADR-015, CT-3a)
+
+Policy `content`: **editor hoặc admin** đang hoạt động (editor không vào được API đơn hàng/thanh toán/người dùng).
+Chống ghi đè: GET trả `ETag`; mọi thao tác sửa bài/chủ đề gửi `If-Match: <ETag>` — thiếu ⇒ 400 `content.if_match_required`,
+đã có người sửa ⇒ 409 `content.edit_conflict` (tải lại rồi sửa tiếp).
+
+| Method · Path | Ghi chú |
+|---|---|
+| `GET /api/admin/content/posts?type=&status=&topicId=&q=&cursor=` · `GET …/posts/{id}` | Gồm cả nháp; sửa gần nhất trước |
+| `POST /api/admin/content/posts` `{type, slug, content}` | Tạo **nháp** + revision đầu. Slug cố định (đổi bằng thao tác riêng) |
+| `PUT …/posts/{id}` | Lưu nội dung (khối được kiểm theo danh sách trắng, ảnh phải tồn tại) ⇒ revision mới |
+| `POST …/{id}/publish` `{publishedAt?}` · `…/unpublish` · `…/archive` | `publishedAt` tương lai = hẹn giờ |
+| `PUT …/{id}/slug` `{slug}` | Slug cũ ⇒ 301 trên web; đổi về slug cũ thì lấy lại URL |
+| `GET …/{id}/revisions` · `POST …/{id}/revisions/{rev}/restore` | 50 bản gần nhất; khôi phục cũng tạo một bản mới |
+| `DELETE …/posts/{id}` | Xoá mềm; trang còn hạng mục con ⇒ 409 |
+| `GET/POST /api/admin/content/topics` · `PUT/DELETE …/topics/{id}` | Chặn vòng cha–con; chủ đề còn bài/chủ đề con ⇒ 409 (tắt thay vì xoá) |
+| `GET/POST /api/admin/content/courses/{postId}/sessions` · `PUT …/sessions/{id}` | Lịch khai giảng |
+| `GET /api/admin/content/leads?status=&cursor=` · `PUT …/leads/{id}` `{status, note}` | Hàng chờ đăng ký tư vấn |
+
+Job `ContentMaintenance` mỗi ngày: giữ 50 revision/bài; ẩn danh hoá lead quá 24 tháng (xoá tên, liên hệ, nội dung, IP).
+
+**Ảnh (CT-3b)**: `POST /api/admin/content/media` (multipart `file`, `alt`) · `GET …/media?cursor=` · `DELETE …/media/{id}`.
+Chỉ JPEG/PNG/WebP **theo nội dung file** (không tin đuôi/Content-Type), ≤ 5 MB, ≤ 6000×6000 px. Metadata (EXIF, GPS, XMP, IPTC,
+comment) bị bỏ trước khi lưu — **ảnh điện thoại mất thông tin xoay**, cần xoay đúng trước khi tải. Ảnh trùng nội dung ⇒ 200 trả ảnh đã có.
+Ảnh đang được bài dùng ⇒ xoá bị chặn (409). Lần đầu trên VPS (root, sau khi deploy CT-3b):
 
 ```bash
 # keys.txt: một license key mỗi dòng. Dry-run không ghi dữ liệu.

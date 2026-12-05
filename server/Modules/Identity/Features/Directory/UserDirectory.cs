@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using server.Infrastructure.Persistence;
 using server.Infrastructure.Persistence.Conversions;
@@ -16,6 +17,35 @@ namespace server.Modules.Identity.Features.Directory;
 internal sealed class UserDirectory(AppDbContext db) : IUserDirectory
 {
     public async Task<Result<PagedResult<UserDirectoryEntry>>> ListAsync(string? query, string? role, PageRequest page, CancellationToken ct)
+    {
+        Result<IQueryable<User>> filtered = Filter(query, role);
+        if (filtered.IsFailure)
+        {
+            return filtered.Error;
+        }
+
+        IQueryable<User> q = filtered.Value;
+        int total = await q.CountAsync(ct);
+        List<Row> rows = await Project(Ordered(q).Skip(page.Skip).Take(page.PageSize)).ToListAsync(ct);
+        return new PagedResult<UserDirectoryEntry>(rows.Select(ToEntry).ToList(), page.Page, page.PageSize, total);
+    }
+
+    public async IAsyncEnumerable<UserDirectoryEntry> StreamAsync(string? query, string? role, [EnumeratorCancellation] CancellationToken ct)
+    {
+        Result<IQueryable<User>> filtered = Filter(query, role);
+        if (filtered.IsFailure)
+        {
+            throw new ArgumentException(filtered.Error.Message, nameof(role));
+        }
+
+        await foreach (Row u in Project(Ordered(filtered.Value)).AsAsyncEnumerable().WithCancellation(ct))
+        {
+            yield return ToEntry(u);
+        }
+    }
+
+    /// <summary>Bộ lọc dùng chung cho trang danh sách và file xuất ⇒ "xuất đúng những gì đang thấy" được bảo đảm bằng code.</summary>
+    private Result<IQueryable<User>> Filter(string? query, string? role)
     {
         IQueryable<User> q = db.Set<User>().AsNoTracking();
         if (!string.IsNullOrWhiteSpace(role))
@@ -37,18 +67,25 @@ internal sealed class UserDirectory(AppDbContext db) : IUserDirectory
             q = q.Where(u => EF.Functions.ILike(u.Email, pattern, Like.EscapeChar) || EF.Functions.ILike(u.FullName, pattern, Like.EscapeChar));
         }
 
-        int total = await q.CountAsync(ct);
-        var rows = await q.OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id)
-            .Skip(page.Skip).Take(page.PageSize)
-            .Select(u => new { u.Id, u.Email, u.FullName, u.Role, u.Status, u.CompanyName, u.CreatedAt, u.LastLoginAt })
-            .ToListAsync(ct);
-
-        return new PagedResult<UserDirectoryEntry>(
-            rows.Select(u => new UserDirectoryEntry(
-                u.Id, u.Email, u.FullName, UserRoles.Name(u.Role), SnakeCaseEnumConverter<UserStatus>.ToProvider(u.Status),
-                u.CompanyName, u.CreatedAt, u.LastLoginAt)).ToList(),
-            page.Page, page.PageSize, total);
+        return Result.Success(q);
     }
+
+    private static IOrderedQueryable<User> Ordered(IQueryable<User> q) => q.OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id);
+
+    /// <summary>
+    /// Chỉ đọc các cột hiển thị — KHÔNG nạp <c>password_hash</c>, security stamp… vào bộ nhớ khi liệt kê hay xuất file
+    /// (review PR #25 mục N3; trước PR-25 danh sách cũng chiếu cột như vậy).
+    /// </summary>
+    private static IQueryable<Row> Project(IQueryable<User> q)
+        => q.Select(u => new Row(u.Id, u.Email, u.FullName, u.Role, u.Status, u.CompanyName, u.CreatedAt, u.LastLoginAt, u.TaxCode));
+
+    private sealed record Row(
+        Guid Id, string Email, string FullName, UserRole Role, UserStatus Status, string? CompanyName,
+        DateTimeOffset CreatedAt, DateTimeOffset? LastLoginAt, string? TaxCode);
+
+    private static UserDirectoryEntry ToEntry(Row u)
+        => new(u.Id, u.Email, u.FullName, UserRoles.Name(u.Role), SnakeCaseEnumConverter<UserStatus>.ToProvider(u.Status),
+            u.CompanyName, u.CreatedAt, u.LastLoginAt, u.TaxCode);
 
     public async Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
@@ -65,7 +102,7 @@ internal sealed class UserDirectory(AppDbContext db) : IUserDirectory
     /// <summary>Cùng hình dạng với một dòng của <see cref="ListAsync"/> — handler khoá/mở trả về dòng vừa đổi.</summary>
     internal static UserDirectoryEntry ToEntry(User u)
         => new(u.Id, u.Email, u.FullName, UserRoles.Name(u.Role), SnakeCaseEnumConverter<UserStatus>.ToProvider(u.Status),
-            u.CompanyName, u.CreatedAt, u.LastLoginAt);
+            u.CompanyName, u.CreatedAt, u.LastLoginAt, u.TaxCode);
 
     public Task<int> CountCustomersCreatedAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
         => db.Set<User>().CountAsync(u => u.Role == UserRole.Customer && u.CreatedAt >= from && u.CreatedAt < to, ct);

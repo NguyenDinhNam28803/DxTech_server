@@ -236,6 +236,41 @@ if [ "${DB_ROLES_RUN_MIGRATIONS:-0}" = 1 ]; then
     expect_denied "app truncate nhật ký admin ($1)" dxtechs_app "$new_app_pw" "TRUNCATE audit.admin_actions"
     expect_ok "app đọc nhật ký admin ($1)" dxtechs_app "$new_app_pw" "SELECT count(*) FROM audit.admin_actions"
   }
+  # AI-0c (ADR-016, thiết kế mục 2.6): lịch sử hội thoại chỉ thêm; xoá theo hạn đi qua conversations + ON DELETE CASCADE.
+  # Mỗi lần gọi dùng id riêng ($2 = chữ số hex cuối) vì bước CASCADE xoá dữ liệu vừa tạo.
+  assistant_checks() {
+    local c="00000000-0000-7000-8000-0000000a000$2" m="00000000-0000-7000-8000-0000000b000$2"
+    expect_ok "app tạo hội thoại + lượt + tool_call + feedback + usage ($1)" dxtechs_app "$new_app_pw" \
+      "INSERT INTO assistant.conversations (id, user_id, prompt_version, model, status, turn_count, cost_micro_usd, created_at, last_message_at)
+         VALUES ('$c', '00000000-0000-7000-8000-000000000001', 'v1', 'm', 'open', 0, 0, now(), now());
+       INSERT INTO assistant.messages (id, conversation_id, seq, role, kind, content, created_at)
+         VALUES ('$m', '$c', 1, 'assistant', 'model', '[{\"type\":\"text\",\"text\":\"x\"}]', now());
+       INSERT INTO assistant.tool_calls (id, conversation_id, message_id, tool_use_id, name, input, is_error, duration_ms, created_at)
+         VALUES (gen_random_uuid(), '$c', '$m', 'toolu_1', 'search_products', '{}', false, 1, now());
+       INSERT INTO assistant.feedback (id, conversation_id, message_id, rating, created_at, updated_at)
+         VALUES (gen_random_uuid(), '$c', '$m', 1, now(), now());
+       INSERT INTO assistant.usage_daily (day, model, requests, conversations, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_micro_usd, refusals, errors)
+         VALUES (current_date, 'm', 1, 1, 1, 1, 0, 0, 1, 0, 0)
+         ON CONFLICT (day, model) DO UPDATE SET requests = assistant.usage_daily.requests + 1"
+    expect_denied "app sửa lượt hội thoại ($1)" dxtechs_app "$new_app_pw" "UPDATE assistant.messages SET content = '[]' WHERE id = '$m'"
+    expect_denied "app xoá lượt hội thoại ($1)" dxtechs_app "$new_app_pw" "DELETE FROM assistant.messages WHERE id = '$m'"
+    expect_denied "app sửa tool_call ($1)" dxtechs_app "$new_app_pw" "UPDATE assistant.tool_calls SET is_error = true"
+    expect_denied "app xoá tool_call ($1)" dxtechs_app "$new_app_pw" "DELETE FROM assistant.tool_calls"
+    expect_denied "app xoá feedback ($1)" dxtechs_app "$new_app_pw" "DELETE FROM assistant.feedback"
+    expect_denied "app xoá usage_daily ($1)" dxtechs_app "$new_app_pw" "DELETE FROM assistant.usage_daily"
+    expect_denied "app truncate hội thoại ($1)" dxtechs_app "$new_app_pw" "TRUNCATE assistant.conversations CASCADE"
+    expect_ok "app đổi đánh giá + khoá busy ($1)" dxtechs_app "$new_app_pw" \
+      "UPDATE assistant.feedback SET rating = -1 WHERE message_id = '$m';
+       UPDATE assistant.conversations SET busy_until = now() + interval '2 minutes', turn_count = turn_count + 1 WHERE id = '$c'"
+    # Job xoá theo hạn: app chỉ có DELETE trên conversations; CASCADE phải kéo theo bảng con dù app không có DELETE ở đó.
+    expect_ok "app xoá hội thoại, bảng con đi theo CASCADE ($1)" dxtechs_app "$new_app_pw" \
+      "DELETE FROM assistant.conversations WHERE id = '$c';
+       DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM assistant.messages WHERE conversation_id = '$c')
+                     OR EXISTS (SELECT 1 FROM assistant.tool_calls WHERE conversation_id = '$c')
+                     OR EXISTS (SELECT 1 FROM assistant.feedback WHERE conversation_id = '$c')
+          THEN RAISE EXCEPTION 'bảng con còn sót'; END IF; END \$\$"
+  }
+  assistant_checks "sau migration" 1
   audit_checks "sau migration"
   content_checks "sau migration"
   phase3_checks "sau migration"
@@ -244,6 +279,7 @@ if [ "${DB_ROLES_RUN_MIGRATIONS:-0}" = 1 ]; then
   phase3_checks "sau khi chạy lại roles.sql"
   content_checks "sau khi chạy lại roles.sql"
   audit_checks "sau khi chạy lại roles.sql"
+  assistant_checks "sau khi chạy lại roles.sql" 2
   expect_denied "app xoá bảng identity" dxtechs_app "$new_app_pw" "DROP TABLE identity.refresh_tokens"
   expect_denied "app tạo bảng trong catalog" dxtechs_app "$new_app_pw" "CREATE TABLE catalog.hack (id int)"
   expect_denied "app xoá bảng catalog" dxtechs_app "$new_app_pw" "DROP TABLE catalog.product_variants"

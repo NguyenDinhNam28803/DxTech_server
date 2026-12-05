@@ -213,7 +213,8 @@ public class AdminSalesApiTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
         IServiceProvider sp = scope.ServiceProvider;
         var handler = new SalesOverviewHandler(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>(),
-            sp.GetRequiredService<IPaymentLedger>(), new FixedTime(target.AddMinutes(30)));
+            sp.GetRequiredService<IPaymentLedger>(), sp.GetRequiredService<server.Modules.Catalog.Contracts.IVariantDirectory>(),
+            new FixedTime(target.AddMinutes(30)));
         SalesOverview r = await handler.HandleAsync(7, default);
 
         DateOnly day = DateOnly.FromDateTime(target.ToOffset(TimeSpan.FromHours(7)).DateTime);
@@ -231,7 +232,8 @@ public class AdminSalesApiTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         Assert.Equal(1, r.Statuses.Single(s => s.Status == "paid").Count);
         Assert.Equal(0, r.Statuses.Single(s => s.Status == "cancelled").Count);
         Assert.Equal(2, r.TopProducts.Count);
-        Assert.Equal(new TopProduct(o1.Lines[0].ProductName, 2, 2_000_000), r.TopProducts[0]);
+        Assert.Equal((o1.Lines[0].ProductName, 2, 2_000_000L), (r.TopProducts[0].ProductName, r.TopProducts[0].Quantity, r.TopProducts[0].RevenueVnd));
+        Assert.NotNull(r.TopProducts[0].ProductId);
         Assert.Equal(500_000, r.TopProducts[1].RevenueVnd);
         Assert.Equal(1, r.NewCustomers);
         Assert.True(r.PaidAwaitingDelivery >= 1); // đếm "lúc này", toàn hệ thống

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using server.Infrastructure.Persistence;
 using server.Modules.Audit.Contracts;
 using server.Modules.Audit.Domain;
@@ -13,6 +14,18 @@ namespace server.Modules.Audit.Features;
 internal sealed class AdminAudit(AppDbContext db, IHttpContextAccessor http, TimeProvider time) : IAdminAudit
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public async Task<IReadOnlyList<DateTimeOffset>> RecentAsync(
+        Guid actorId, IReadOnlyCollection<string> actions, DateTimeOffset since, int take, CancellationToken ct)
+    {
+        string[] list = actions.ToArray();
+        return await db.Set<AdminAction>().AsNoTracking()
+            .Where(a => a.ActorId == actorId && list.Contains(a.Action) && a.CreatedAt >= since)
+            .OrderByDescending(a => a.CreatedAt)
+            .Take(take)
+            .Select(a => a.CreatedAt)
+            .ToListAsync(ct);
+    }
 
     public void Record(Guid? actorId, string action, string entityType, string entityId,
                        string? reason = null, object? before = null, object? after = null)

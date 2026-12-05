@@ -21,6 +21,12 @@ public sealed class AdminContentController(AdminPostsHandler posts, AdminContent
 
     // ---------- Bài ----------
 
+    /// <summary>Số liệu tổng quan cho trang biên tập: nháp, hẹn giờ, đang hiện, lưu trữ, lead mới.</summary>
+    [HttpGet("summary")]
+    [ProducesResponseType(typeof(AdminContentSummary), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Summary(CancellationToken ct) => Ok(await posts.SummaryAsync(ct));
+
+    /// <summary>Danh sách bài. <c>status</c>: draft · published (gồm hẹn giờ) · scheduled · live · archived.</summary>
     [HttpGet("posts")]
     [ProducesResponseType(typeof(AdminPostPage), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListPosts([FromQuery] AdminListPostsQuery query, CancellationToken ct)

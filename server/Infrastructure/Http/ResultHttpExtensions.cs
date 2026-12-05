@@ -22,6 +22,7 @@ public static class ResultHttpExtensions
         ErrorType.Conflict => StatusCodes.Status409Conflict,
         ErrorType.BusinessRule => StatusCodes.Status422UnprocessableEntity,
         ErrorType.Locked => StatusCodes.Status423Locked,
+        ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "ErrorType chưa được ánh xạ sang HTTP."),
     };
 
@@ -71,6 +72,12 @@ public static class ResultHttpExtensions
         }
 
         problem.Extensions["code"] = error.Code;
+        if (error.RetryAfter is TimeSpan wait)
+        {
+            long seconds = Math.Max(1, (long)Math.Ceiling(wait.TotalSeconds));
+            httpContext.Response.Headers[Microsoft.Net.Http.Headers.HeaderNames.RetryAfter] = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            problem.Extensions["retryAfterSeconds"] = seconds;
+        }
 
         return new ObjectResult(problem)
         {

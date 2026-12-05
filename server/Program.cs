@@ -7,6 +7,7 @@ using server.Infrastructure.Http;
 using server.Infrastructure.Options;
 using server.Infrastructure.Persistence;
 using server.Infrastructure.Persistence.Interceptors;
+using server.Modules.Assistant;
 using server.Modules.Audit;
 using server.Modules.Catalog;
 using server.Modules.Content;
@@ -49,6 +50,7 @@ builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
         .AddInterceptors(serviceProvider.GetRequiredService<AuditableInterceptor>()));
 
 // Module nghiệp vụ (ADR-001): mỗi module tự đăng ký service của mình.
+builder.Services.AddAssistantModule(builder.Configuration);
 builder.Services.AddAuditModule(builder.Configuration);
 builder.Services.AddCatalogModule(builder.Configuration);
 builder.Services.AddContentModule(builder.Configuration);
@@ -93,7 +95,9 @@ builder.Services.AddOptions<CorsOptions>()
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
             .AllowAnyHeader()
             .AllowCredentials()
-            .WithExposedHeaders("Location")
+            // Web khác origin chỉ đọc được header liệt kê ở đây (chuẩn Fetch). PR-25b (review PR #25 mục M1): tổng khoản lệch,
+            // tên file xuất, thời gian chờ khi hết hạn mức xuất.
+            .WithExposedHeaders("Location", "X-Total-Count", "Content-Disposition", "Retry-After")
             .SetPreflightMaxAge(ApiCorsOptions.PreflightMaxAge)));
 
 // "ready" = API chạy VÀ kết nối được PostgreSQL. CI dùng endpoint này để quyết định deploy thành công.
