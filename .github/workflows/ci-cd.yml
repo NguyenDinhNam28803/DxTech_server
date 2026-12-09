@@ -80,6 +80,7 @@ jobs:
           deploy/vps/tests/test-d2-nginx.sh
           deploy/vps/tests/test-ct3-nginx.sh
           python3 deploy/vps/tests/test_s3put.py
+          python3 deploy/vps/tests/test_compose_ports.py
           deploy/vps/tests/test-backup.sh
 
       - name: Validate production compose file
@@ -90,6 +91,10 @@ jobs:
           POSTGRES_USER=u POSTGRES_PASSWORD=p POSTGRES_DB=d DB_OWNER_PASSWORD=o DB_APP_PASSWORD=a AUTH_SIGNING_KEY=k LICENSE_ENC_KEY_V1=e LICENSE_HMAC_KEY=h \
             docker compose -f docker-compose.prod.yml config --format json \
             | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; bad=[n for n,v in s.items() if v.get("logging",{}).get("options",{}).get("max-size")!="10m"]; sys.exit("no log rotation: %s" % bad if bad else 0)'
+          # Review R6: every published port must bind to loopback. Program.cs trusts X-Forwarded-For because only Nginx can
+          # reach the API; "8080:8080" would let anyone spoof their IP and bypass the login rate limit.
+          POSTGRES_USER=u POSTGRES_PASSWORD=p POSTGRES_DB=d DB_OWNER_PASSWORD=o DB_APP_PASSWORD=a AUTH_SIGNING_KEY=k LICENSE_ENC_KEY_V1=e LICENSE_HMAC_KEY=h \
+            docker compose -f docker-compose.prod.yml config --format json | python3 deploy/vps/check-compose-ports.py
 
       # Both images the VPS will build: the API and the one-shot migrations runner.
       - name: Docker build (api)

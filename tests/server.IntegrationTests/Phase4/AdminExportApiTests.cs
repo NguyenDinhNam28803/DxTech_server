@@ -345,8 +345,13 @@ public class AdminExportApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             DateTimeOffset[] created = doc.RootElement.EnumerateArray().Select(p => p.GetProperty("createdAt").GetDateTimeOffset()).ToArray();
             Assert.Equal(created.Order(), created); // cũ nhất trước
 
+            // Review R3: KHÔNG so bằng hai tổng đọc ở hai thời điểm — các lớp test khác chạy song song trên cùng database và có thể
+            // thêm/giải quyết khoản lệch giữa hai request (test chập chờn). Chỉ kiểm điều chắc chắn đúng: cỡ trang mặc định lớn hơn
+            // 3 thì trả nhiều dòng hơn, và header vẫn là tổng thật (≥ 4 khoản của riêng test này).
             HttpResponseMessage full = await SendAsync(HttpMethod.Get, "/api/admin/payments/unresolved", admin);
-            Assert.Equal(full.Headers.GetValues("X-Total-Count").Single(), res.Headers.GetValues("X-Total-Count").Single());
+            Assert.True(long.Parse(full.Headers.GetValues("X-Total-Count").Single()) >= 4);
+            using JsonDocument fullDoc = JsonDocument.Parse(await full.Content.ReadAsStringAsync());
+            Assert.True(fullDoc.RootElement.GetArrayLength() > 3, "Cỡ trang mặc định phải lớn hơn cỡ trang thử (3).");
         }
         finally
         {
