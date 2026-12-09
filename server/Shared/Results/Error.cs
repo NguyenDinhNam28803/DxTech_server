@@ -33,6 +33,11 @@ public enum ErrorType
     /// Hạn mức theo IP của rate limiter (PR-8) chạy trước xác thực nên không phân biệt được người dùng.
     /// </summary>
     TooManyRequests,
+    /// <summary>
+    /// 503 — tính năng tạm ngưng theo chủ đích (ví dụ trợ lý AI vượt trần chi phí ngày, ADR-016 §8). Khác 422: tự hết khi điều kiện
+    /// tạm thời qua đi (sang ngày mới, nâng trần), không do dữ liệu của người gọi.
+    /// </summary>
+    ServiceUnavailable,
 }
 
 /// <summary>
@@ -47,7 +52,7 @@ public sealed record Error(
     IReadOnlyDictionary<string, string[]>? FieldErrors = null)
 {
     /// <summary>
-    /// Chỉ với <see cref="ErrorType.TooManyRequests"/>: bao lâu nữa thì thử lại được ⇒ header <c>Retry-After</c> (giây, làm tròn lên)
+    /// Với <see cref="ErrorType.TooManyRequests"/> và <see cref="ErrorType.ServiceUnavailable"/>: bao lâu nữa thì thử lại được ⇒ header <c>Retry-After</c> (giây, làm tròn lên)
     /// và phần mở rộng <c>retryAfterSeconds</c> của ProblemDetails (PR-25b, review PR #25 mục L3).
     /// </summary>
     public TimeSpan? RetryAfter { get; init; }
@@ -66,6 +71,9 @@ public sealed record Error(
     public static Error BusinessRule(string code, string message) => new(code, message, ErrorType.BusinessRule);
 
     public static Error Locked(string code, string message) => new(code, message, ErrorType.Locked);
+
+    public static Error ServiceUnavailable(string code, string message, TimeSpan? retryAfter = null)
+        => new(code, message, ErrorType.ServiceUnavailable) { RetryAfter = retryAfter };
 
     public static Error TooManyRequests(string code, string message, TimeSpan? retryAfter = null)
         => new(code, message, ErrorType.TooManyRequests) { RetryAfter = retryAfter };

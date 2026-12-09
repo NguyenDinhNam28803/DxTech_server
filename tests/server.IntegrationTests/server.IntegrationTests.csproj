@@ -25,4 +25,10 @@
     <ProjectReference Include="..\..\server\server.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- AI-1a: model giả và nơi nhận sự kiện dùng chung với unit test (một bản duy nhất, không sao chép). -->
+    <Compile Include="..\server.UnitTests\TestDoubles\FakeLlmClient.cs" Link="TestDoubles\FakeLlmClient.cs" />
+    <Compile Include="..\server.UnitTests\TestDoubles\RecordingChatSink.cs" Link="TestDoubles\RecordingChatSink.cs" />
+  </ItemGroup>
+
 </Project>

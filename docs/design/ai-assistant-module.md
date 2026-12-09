@@ -413,3 +413,54 @@ Mỗi request một dòng log có cấu trúc (không nội dung tin nhắn): `c
 2. **Trần chi phí 10 USD/ngày**, chỉnh lại khi công ty chốt ngân sách tháng (B10).
 3. **Đóng hội thoại khi đổi prompt** (`prompt_version` khác) — web nhận 409 `assistant.conversation_closed` và mở hội thoại mới.
 4. **Thêm contract đọc** `ICatalogSearch` (Catalog, AI-1a) và `IOrderLookup` (Sales, AI-2).
+
+## 15. Đã làm ở AI-1a — phần chạy ngoại tuyến (09/12/2026)
+
+Phạm vi: mọi thứ KHÔNG cần khoá API. Chạy hoàn toàn bằng model giả (`FakeLlmClient`) nên không tốn tiền và chạy được trong CI.
+Chưa làm (chờ B10: khoá API + trần chi 150 USD cho eval + ngoại lệ dùng SDK): client gọi model thật, bài tự kiểm preserved
+thinking trên model thật, chạy eval, endpoint SSE (AI-1b).
+
+**Đã có**
+
+- `ILlmClient` + `LlmRequest/LlmEvent` (§4); `UnconfiguredLlmClient` là mặc định — gọi sẽ trả `assistant.llm_error`, không sập.
+  Client thật sẽ thay thế nó trong DI (`TryAddSingleton`).
+- `ChatService` (§5): khoá một-request-mỗi-hội-thoại bằng `UPDATE` có điều kiện (hạn 2 phút); lưu tin khách trước; ≤ 5 vòng;
+  các tool chạy song song; cặp `tool_use` + `tool_result` + `tool_calls` lưu trong MỘT `SaveChanges`; lượt cụt có `tool_use`
+  và lượt vòng thứ 5 KHÔNG lưu (không bao giờ có `tool_use` mồ côi); `refusal`/`max_tokens` có xử lý riêng; huỷ giữa chừng bỏ
+  lượt dở nhưng vẫn ghi chi phí và nhả khoá; chi phí cộng vào `conversations` và `usage_daily` (upsert `ON CONFLICT`).
+- Bốn tool catalog + hai tool khai báo sẵn (`get_my_orders`, `handoff_to_human` trả "chưa mở") (§6). Một định nghĩa
+  (`ToolDefinition`) sinh ra cả schema gửi model lẫn bộ kiểm tra ở server, nên hai bên không thể lệch. Số/độ dài/enum được
+  kiểm lại ở server (không tin `strict`); lỗi trả cho model bằng tiếng Việt qua `tool_result` có `is_error`.
+- `ICatalogSearch` (Catalog): tìm kiếm, chi tiết sản phẩm, tra gói theo id, tóm tắt cho prompt — dùng đúng `ProductListing.Listed`
+  của trang sản phẩm. Giá "theo tháng" do server tính (`CompareVariantsTool`), model không tự chia.
+- Trần chi phí ngày (`DailyBudget`, giờ VN) → 503 `assistant.paused` kèm `Retry-After`; `ChatRateLimiter` (10/phút, 60/giờ,
+  theo tài khoản; sẽ được endpoint AI-1b gọi); `AssistantOptionsValidator` (bật mà thiếu model/bảng giá thì không khởi động).
+
+**Khác với thiết kế gốc**
+
+1. Tra gói theo id (cho `compare_variants`, `check_stock`) nằm trong `ICatalogSearch.GetVariantsAsync` chứ không phải
+   `IVariantPricing`, vì cần thêm thời hạn, số người dùng, tồn kho; vẫn dùng cùng điều kiện "đang bán" với `IVariantPricing`.
+2. Thêm `ErrorType.ServiceUnavailable` (503 + `Retry-After`) cho `assistant.paused`.
+3. Schema tool KHÔNG chứa `minLength/maximum/…` (tập con an toàn cho `strict`): ràng buộc ghi trong mô tả và ép lại ở server.
+   **Giả định cần xác nhận bằng spike với model thật:** `strict` chấp nhận `format: "uuid"` trong `items`; nếu bị từ chối thì
+   bỏ `format`, giữ kiểm tra uuid ở server (đổi định nghĩa ⇒ tăng `PromptBuilder.Version`).
+
+**Hạn chế đã biết**
+
+- Bản tóm tắt catalog ghim cho hội thoại đang mở nằm trong bộ nhớ tiến trình (`CatalogSummaryCache`). Khởi động lại làm hội
+  thoại đang mở nhận bản hiện hành — tốn một lần miss cache và có thể mất khối thinking cũ, không sai dữ liệu vì giá lấy từ tool.
+  Muốn chặt hơn: lưu hash tóm tắt vào `conversations` (cần migration) — để AI-P quyết theo số liệu.
+- `ChatRateLimiter` ở trong bộ nhớ, một process (đúng với VPS hiện tại).
+- Vẫn còn mở từ §2.7: dọn hội thoại của tài khoản đã `disabled` (ẩn danh hoá) qua contract Identity.
+- Cần câu hỏi/tìm kiếm: từ khoá được AND với nhau và khớp tiền tố; câu dài có thể không ra kết quả — mô tả tool dặn model dùng 1–3
+  từ khoá; bộ eval AI-1a sẽ đo tỉ lệ rơi vào trường hợp này.
+
+**Kiểm thử (đều dùng model giả)**
+
+| Loại | Nội dung | Số test |
+|---|---|---|
+| Đơn vị | schema chặt + biên của từng tham số; tool với catalog giả (giá theo tháng, trạng thái kho, thẻ sản phẩm); `ToolExecutor` (tool lạ, tham số sai, ngoại lệ không lộ chi tiết, quá hạn, huỷ); giá; ngày giờ VN; rate limit; cache tóm tắt; dựng/đọc content blocks; prompt; cấu hình | 75 |
+| Tích hợp (PostgreSQL thật) | `ChatService`: lượt cơ bản, upsert `usage_daily`, lịch sử append-only nguyên văn từng byte, cặp tool lưu cùng lúc + thẻ gửi một lần, tool song song, `is_error`, trần 5 vòng, lượt cụt, `refusal`, `max_tokens`, lỗi model (429/5xx/400), huỷ giữa chừng, 409 busy (đồng thời thật) và khoá hết hạn, quyền sở hữu, giới hạn độ dài/lượt, đóng khi đổi `prompt_version`, trần ngày, DI | 25 |
+| Tích hợp | `ICatalogSearch`: tìm (không dấu, hoa/thường), lọc, giới hạn, ẩn sản phẩm/danh mục, chi tiết, tra gói theo id, tóm tắt không giá | 11 |
+
+Đã thử phá: bỏ kiểm tra lượt cụt và kiểm tra trần vòng ⇒ hai test đỏ đúng chỗ.

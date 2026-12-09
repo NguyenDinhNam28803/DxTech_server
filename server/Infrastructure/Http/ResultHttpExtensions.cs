@@ -23,6 +23,7 @@ public static class ResultHttpExtensions
         ErrorType.BusinessRule => StatusCodes.Status422UnprocessableEntity,
         ErrorType.Locked => StatusCodes.Status423Locked,
         ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
+        ErrorType.ServiceUnavailable => StatusCodes.Status503ServiceUnavailable,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "ErrorType chưa được ánh xạ sang HTTP."),
     };
 
