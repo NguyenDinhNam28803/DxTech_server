@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using server.Infrastructure.Persistence;
 using server.IntegrationTests.Infrastructure;
 using server.Modules.Assistant.Domain;
+using server.Modules.Assistant.Features;
 using server.Modules.Assistant.Jobs;
 using server.Modules.Identity.Domain;
 
@@ -124,6 +127,65 @@ public class AssistantSchemaTests(ApiFactory factory) : IClassFixture<ApiFactory
         await ExecAsync($"DELETE FROM identity.users WHERE id = '{userId}'");
 
         Assert.Equal("0", await ScalarAsync($"SELECT count(*)::text FROM assistant.messages WHERE conversation_id = '{conversationId}'"));
+    }
+
+    /// <summary>
+    /// Tài khoản <c>disabled</c> (ẩn danh hoá, NĐ 13) không bị xoá cứng nên CASCADE không chạy — job phải xoá hội thoại của họ dù
+    /// còn rất mới, kèm messages/tool_calls/feedback; hội thoại của tài khoản <c>active</c> và <c>locked</c> (admin khoá, chưa xoá
+    /// dữ liệu) giữ nguyên. Lô = 2 để ép đi qua nhiều trang keyset (5 chủ hội thoại bị xoá + 3 người khác xen kẽ trong DB dùng chung).
+    /// </summary>
+    [Fact]
+    public async Task Retention_deletes_conversations_of_disabled_accounts_only_and_pages_through_owners()
+    {
+        var disabled = new List<(Guid ConversationId, Guid UserId)>();
+        for (int i = 0; i < 5; i++)
+        {
+            (Guid c, Guid u) = await NewConversationAsync();
+            await SeedChildrenAsync(c);
+            await ExecAsync($"UPDATE identity.users SET status = 'disabled' WHERE id = '{u}'");
+            disabled.Add((c, u));
+        }
+
+        (Guid activeId, _) = await NewConversationAsync();
+        (Guid lockedId, Guid lockedUser) = await NewConversationAsync();
+        (Guid activeId2, _) = await NewConversationAsync();
+        await SeedChildrenAsync(activeId);
+        await SeedChildrenAsync(lockedId);
+        await ExecAsync($"UPDATE identity.users SET status = 'locked' WHERE id = '{lockedUser}'");
+
+        // Cùng một chủ có hai hội thoại: cả hai phải bị xoá.
+        Guid extraForFirst;
+        await using (AppDbContext db = TestDatabase.CreateContext())
+        {
+            var extra = new Conversation(disabled[0].UserId, "test-v1", "model-under-test", DateTimeOffset.UtcNow);
+            db.Add(extra);
+            await db.SaveChangesAsync();
+            extraForFirst = extra.Id;
+        }
+
+        var job = new AssistantRetention(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System,
+            factory.Services.GetRequiredService<IOptions<AssistantOptions>>(), NullLogger<AssistantRetention>.Instance)
+        {
+            BatchSize = 2,
+        };
+        await job.RunOnceAsync(CancellationToken.None);
+
+        foreach ((Guid c, _) in disabled)
+        {
+            Assert.Equal("0", await ScalarAsync($"SELECT count(*)::text FROM assistant.conversations WHERE id = '{c}'"));
+            Assert.Equal("0", await ScalarAsync($"SELECT count(*)::text FROM assistant.messages WHERE conversation_id = '{c}'"));
+            Assert.Equal("0", await ScalarAsync($"SELECT count(*)::text FROM assistant.tool_calls WHERE conversation_id = '{c}'"));
+            Assert.Equal("0", await ScalarAsync($"SELECT count(*)::text FROM assistant.feedback WHERE conversation_id = '{c}'"));
+        }
+
+        Assert.Equal("0", await ScalarAsync($"SELECT count(*)::text FROM assistant.conversations WHERE id = '{extraForFirst}'"));
+        foreach (Guid keep in new[] { activeId, lockedId, activeId2 })
+        {
+            Assert.Equal("1", await ScalarAsync($"SELECT count(*)::text FROM assistant.conversations WHERE id = '{keep}'"));
+        }
+
+        Assert.Equal("2", await ScalarAsync($"SELECT count(*)::text FROM assistant.messages WHERE conversation_id = '{activeId}'"));
     }
 
     // ---------- helpers ----------

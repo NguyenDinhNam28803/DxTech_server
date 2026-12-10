@@ -43,6 +43,7 @@ public static class IdentityModule
 
         services.AddScoped<Contracts.IUserProfiles, UserProfiles>();
         services.AddScoped<Contracts.IUserDirectory, Features.Directory.UserDirectory>();
+        services.AddScoped<Contracts.IDisabledAccounts, Features.Directory.DisabledAccounts>();
 
         services.AddSingleton<RefreshTokenCleanup>();
         services.AddHostedService(sp => sp.GetRequiredService<RefreshTokenCleanup>());

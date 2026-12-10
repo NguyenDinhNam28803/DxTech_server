@@ -451,7 +451,7 @@ thinking trên model thật, chạy eval, endpoint SSE (AI-1b).
   thoại đang mở nhận bản hiện hành — tốn một lần miss cache và có thể mất khối thinking cũ, không sai dữ liệu vì giá lấy từ tool.
   Muốn chặt hơn: lưu hash tóm tắt vào `conversations` (cần migration) — để AI-P quyết theo số liệu.
 - `ChatRateLimiter` ở trong bộ nhớ, một process (đúng với VPS hiện tại).
-- Vẫn còn mở từ §2.7: dọn hội thoại của tài khoản đã `disabled` (ẩn danh hoá) qua contract Identity.
+- ~~Còn mở từ §2.7~~ **Đã xong 10/12:** `AssistantRetention` có bước hai — duyệt `user_id` đang có hội thoại theo lô (keyset, 500) và hỏi Identity qua contract mới `IDisabledAccounts.FilterDisabledAsync` (không đọc thẳng `identity.users`); hội thoại của tài khoản `disabled` bị xoá ngay lần chạy kế tiếp (tối đa ~24 giờ), kèm messages/tool_calls/feedback qua CASCADE. Tài khoản `locked` **không** bị xoá (admin khoá chưa phải yêu cầu xoá dữ liệu). Chi phí: một lượt quét `DISTINCT user_id` mỗi ngày; khi hội thoại vượt ~1 triệu thì thêm chỉ mục `(user_id)` riêng — hiện đã có `(user_id, last_message_at)` dùng được cho quét có thứ tự. Test: `Retention_deletes_conversations_of_disabled_accounts_only_and_pages_through_owners` (lô = 2, 5 chủ bị xoá + active/locked giữ nguyên; thử phá bỏ bước ⇒ đỏ).
 - Cần câu hỏi/tìm kiếm: từ khoá được AND với nhau và khớp tiền tố; câu dài có thể không ra kết quả — mô tả tool dặn model dùng 1–3
   từ khoá; bộ eval AI-1a sẽ đo tỉ lệ rơi vào trường hợp này.
 
