@@ -38,6 +38,7 @@ public static class SalesModule
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<IPaymentInstructions>(),
             sp.GetRequiredService<TimeProvider>()));
         services.AddScoped(sp => new ListMyOrdersHandler(sp.GetRequiredService<AppDbContext>()));
+        services.AddScoped<Contracts.IOrderLookup>(sp => new OrderLookup(sp.GetRequiredService<AppDbContext>()));
         services.AddScoped<Contracts.IOrderActivity>(sp => new OrderActivity(sp.GetRequiredService<AppDbContext>()));
         services.AddScoped<Contracts.IOrderPayments>(sp => new OrderPayments(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<ILogger<OrderPayments>>()));

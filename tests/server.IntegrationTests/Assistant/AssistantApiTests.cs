@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using server.Infrastructure.Persistence;
+using server.Modules.Catalog.Domain;
 using server.IntegrationTests.Infrastructure;
 using server.Modules.Assistant.Llm;
 using server.UnitTests.TestDoubles;
@@ -351,6 +352,54 @@ public class AssistantApiTests : IClassFixture<AssistantApiTests.Factory>, IAsyn
             HttpStatusCode.NotFound, "assistant.message_not_found");
     }
 
+    // ---------- AI-2 ----------
+
+    [Fact]
+    public async Task My_orders_tool_returns_only_the_signed_in_customers_orders_through_the_whole_stack()
+    {
+        Account alice = await AccountAsync();
+        Account bob = await AccountAsync();
+        Guid variant = await AccountVariantAsync(TestDatabase.Unique("Gói Alice"));
+        string aliceCode = await OrderCodeAsync(alice, variant);
+        string bobCode = await OrderCodeAsync(bob, await AccountVariantAsync(TestDatabase.Unique("Gói Bob")));
+
+        using var open = Open(b => b.UseSetting("Assistant:AllowedRoles:2", "customer"));
+        factory.Llm.ThenToolUses(("t1", "get_my_orders", "{}")).ThenText("Đơn của bạn đang chờ thanh toán.");
+        List<SseEvent> events = Parse(await (await PostChatAsync(open.CreateClient(), alice.Token, null, "Đơn của mình tới đâu rồi?")).Content.ReadAsStringAsync());
+
+        Assert.Equal("done", events[^1].Name);
+        string toolResult = factory.Llm.Requests[1].History.Last().ContentJson;
+        Assert.Contains(aliceCode, toolResult);
+        Assert.Contains("pending_payment", toolResult);
+        Assert.DoesNotContain(bobCode, toolResult); // userId lấy từ JWT, không từ model
+    }
+
+    [Fact]
+    public async Task Handoff_emits_the_event_with_masked_text_and_closes_the_conversation_for_further_chat()
+    {
+        Account admin = await AccountAsync("admin");
+        factory.Llm.ThenToolUses(("h1", "handoff_to_human", "{\"summary\":\"Cần báo giá 20 máy Office. Gọi 0912345678 hoặc an@example.com\"}"))
+            .ThenText("Mình đã mở biểu mẫu liên hệ, bạn điền giúp mình nhé.");
+
+        List<SseEvent> events = Parse(await (await PostChatAsync(factory.CreateClient(), admin.Token, null, "Mình cần báo giá riêng cho công ty")).Content.ReadAsStringAsync());
+
+        SseEvent handoff = Assert.Single(events, e => e.Name == "handoff");
+        Assert.Equal("Cần báo giá 20 máy Office. Gọi [số] hoặc [email]", handoff.Data.GetProperty("summary").GetString());
+        Assert.True(events.IndexOf(handoff) < events.FindIndex(e => e.Name == "delta"), "form phải mở trước câu trả lời cuối");
+        Assert.Equal("done", events[^1].Name);
+
+        Guid conversationId = events[0].Data.GetProperty("conversationId").GetGuid();
+        JsonElement history = await JsonAsync(HttpMethod.Get, $"/api/assistant/conversations/{conversationId}", admin.Token);
+        Assert.Equal("handed_off", history.GetProperty("status").GetString());
+        Assert.False(history.GetProperty("canContinue").GetBoolean());
+        await AssertProblemAsync(await PostChatAsync(factory.CreateClient(), admin.Token, conversationId, "Còn đó không?"),
+            HttpStatusCode.Conflict, "assistant.conversation_closed");
+        // Bản lưu kết quả tool không chứa nội dung bản tóm tắt.
+        string stored = await ScalarAsync<string>($"SELECT result_summary::text FROM assistant.tool_calls WHERE conversation_id = '{conversationId}'");
+        Assert.DoesNotContain("0912", stored);
+        Assert.DoesNotContain("example.com", stored);
+    }
+
     // ---------- admin ----------
 
     [Fact]
@@ -386,6 +435,32 @@ public class AssistantApiTests : IClassFixture<AssistantApiTests.Factory>, IAsyn
     {
         yield return new TextDelta("Xin");
         await Task.Delay(Timeout.Infinite, ct);
+    }
+
+    private async Task<Guid> AccountVariantAsync(string productName)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var cat = new Category(TestDatabase.Unique("ai-cat"), "Trợ lý");
+        var prod = new Product(cat.Id, TestDatabase.Unique("ai-prod"), productName, LicenseType.Subscription);
+        var variant = new ProductVariant(prod.Id, TestDatabase.Unique("AI"), "12 tháng", 500_000, DeliveryType.Account);
+        db.AddRange(cat, prod, variant);
+        await db.SaveChangesAsync();
+        return variant.Id;
+    }
+
+    private async Task<string> OrderCodeAsync(Account who, Guid variantId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/orders")
+        {
+            Content = JsonContent.Create(new { items = new[] { new { variantId, quantity = 1 } } }),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", who.Token);
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        HttpResponseMessage res = await factory.CreateClient().SendAsync(request);
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        using JsonDocument doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+        return doc.RootElement.GetProperty("code").GetString()!;
     }
 
     private sealed record SseEvent(string Name, JsonElement Data);

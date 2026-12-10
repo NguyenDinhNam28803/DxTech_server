@@ -158,21 +158,84 @@ public class AssistantToolsTests
         using JsonDocument doc = JsonDocument.Parse(o.ResultJson);
         string[] statuses = doc.RootElement.GetProperty("variants").EnumerateArray().Select(r => r.GetProperty("status").GetString()!).ToArray();
         Assert.Equal(["in_stock", "low", "out_of_stock", "in_stock", "not_available"], statuses);
-        Assert.DoesNotContain("999", o.ResultJson);
-        Assert.DoesNotContain("\"2\"", o.ResultJson);
+        // Không dò chuỗi "999" trong cả JSON: GUID ngẫu nhiên của gói có thể chứa "999" ⇒ test lúc qua lúc trượt (~4%).
+        // Số lượng thật chỉ có thể lộ qua một giá trị SỐ trong kết quả, mà kết quả hợp lệ không có số nào.
+        Assert.DoesNotContain(doc.RootElement.GetProperty("variants").EnumerateArray().SelectMany(r => r.EnumerateObject()),
+            p => p.Value.ValueKind == JsonValueKind.Number);
     }
 
-    // ---------- tool tương lai ----------
+    // ---------- AI-2: get_my_orders, handoff_to_human ----------
+
+    private sealed class FakeOrders : server.Modules.Sales.Contracts.IOrderLookup
+    {
+        public List<server.Modules.Sales.Contracts.OrderBrief> Orders { get; } = [];
+        public Guid? LastUser { get; private set; }
+        public int? LastLimit { get; private set; }
+
+        public Task<IReadOnlyList<server.Modules.Sales.Contracts.OrderBrief>> RecentForUserAsync(Guid userId, int limit, CancellationToken ct)
+        {
+            LastUser = userId;
+            LastLimit = limit;
+            return Task.FromResult<IReadOnlyList<server.Modules.Sales.Contracts.OrderBrief>>(Orders);
+        }
+    }
 
     [Fact]
-    public async Task Future_tools_are_declared_but_answer_with_a_not_yet_open_error()
+    public async Task My_orders_always_uses_the_signed_in_user_shows_vietnam_time_and_keeps_personal_data_out_of_the_stored_summary()
     {
-        ToolOutcome orders = await new GetMyOrdersTool().ExecuteAsync(Input(GetMyOrdersTool.Spec, "{}"), Context, default);
-        ToolOutcome handoff = await new HandoffToHumanTool().ExecuteAsync(Input(HandoffToHumanTool.Spec, """{"summary":"cần tư vấn"}"""), Context, default);
-        Assert.True(orders.IsError);
-        Assert.True(handoff.IsError);
-        Assert.Contains("chưa mở", orders.ResultJson);
+        var orders = new FakeOrders();
+        orders.Orders.Add(new("DXA7K2M9Q2", "fulfilled", new DateTimeOffset(2026, 12, 9, 17, 30, 0, TimeSpan.Zero),
+            [new("Microsoft 365", "Gia đình 12 tháng", 1)]));
+
+        ToolOutcome o = await new GetMyOrdersTool(orders).ExecuteAsync(Input(GetMyOrdersTool.Spec, """{"limit":2}"""), Context, default);
+
+        Assert.Equal(Context.UserId, orders.LastUser); // userId chỉ đến từ JWT (ToolContext), schema không có tham số user
+        Assert.Equal(2, orders.LastLimit);
+        Assert.DoesNotContain(GetMyOrdersTool.Spec.Params, p => p.Name.Contains("user", StringComparison.OrdinalIgnoreCase));
+        Assert.False(o.IsError);
+        JsonElement first = Json(o.ResultJson).GetProperty("orders")[0];
+        Assert.Equal("DXA7K2M9Q2", first.GetProperty("order_code").GetString());
+        Assert.Equal("fulfilled", first.GetProperty("status").GetString());
+        Assert.Equal("10/12/2026 00:30", first.GetProperty("created_at").GetString()); // 17:30 UTC = 00:30 hôm sau theo giờ VN
+        Assert.Equal("Microsoft 365", first.GetProperty("items")[0].GetProperty("product_name").GetString());
+        // Không số tiền, không key; bản lưu tool_calls không có mã đơn lẫn tên sản phẩm.
+        Assert.DoesNotContain("vnd", o.ResultJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("key", o.ResultJson.Replace("_", ""), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DXA7K2M9Q2", o.SummaryJson);
+        Assert.DoesNotContain("Microsoft", o.SummaryJson);
     }
+
+    [Fact]
+    public async Task My_orders_defaults_to_three_and_an_empty_history_is_a_normal_answer_not_an_error()
+    {
+        var orders = new FakeOrders();
+        ToolOutcome o = await new GetMyOrdersTool(orders).ExecuteAsync(Input(GetMyOrdersTool.Spec, "{}"), Context, default);
+
+        Assert.Equal(3, orders.LastLimit);
+        Assert.False(o.IsError);
+        Assert.Equal(0, Json(o.ResultJson).GetProperty("orders").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Handoff_returns_the_summary_for_the_widget_with_personal_data_masked_and_tells_the_model_not_to_ask_for_contacts()
+    {
+        ToolOutcome o = await new HandoffToHumanTool().ExecuteAsync(Input(HandoffToHumanTool.Spec,
+            """{"summary":"Khách cần báo giá 20 máy Office. Gọi 0912 345 678 hoặc mail an.nguyen@example.com"}"""), Context, default);
+
+        Assert.False(o.IsError);
+        Assert.Equal("Khách cần báo giá 20 máy Office. Gọi [số] hoặc mail [email]", o.HandoffSummary);
+        Assert.Contains("do not ask for their phone", o.ResultJson);
+        Assert.DoesNotContain("0912", o.SummaryJson);
+    }
+
+    [Theory]
+    [InlineData("Cần 20 gói, ngân sách 5.000.000 ₫", "Cần 20 gói, ngân sách 5.000.000 ₫")] // số tiền ngắn không bị che nhầm
+    [InlineData("SĐT +84.912.345.678 nhé", "SĐT [số] nhé")]
+    [InlineData("CCCD 012345678901", "CCCD [số]")]
+    [InlineData("liên hệ qua A.B+c@mail.co.vn", "liên hệ qua [email]")]
+    [InlineData("Office 2021 cho 3 máy", "Office 2021 cho 3 máy")]
+    public void Personal_data_masking_hits_phones_ids_and_emails_but_not_ordinary_numbers(string input, string expected)
+        => Assert.Equal(expected, HandoffToHumanTool.MaskPersonalData(input));
 
     [Fact]
     public void No_tool_accepts_a_user_id_parameter()

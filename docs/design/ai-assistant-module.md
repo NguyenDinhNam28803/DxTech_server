@@ -250,9 +250,8 @@ giới hạn bằng `ToolInputValidator` trước khi chạy.
 
 Lưu ý:
 
-- **Cả 6 tool khai báo từ lượt đầu của mọi hội thoại** (ADR-016 §5). Trước khi AI-2 xong, hai tool cuối trả
-  `is_error: "Tính năng chưa mở"` — đổi hành vi tool **không** đổi tiền tố, vì định nghĩa tool vẫn y nguyên. Định nghĩa
-  tool đổi ⇒ tăng `prompt_version`.
+- **Cả 6 tool khai báo từ lượt đầu của mọi hội thoại** (ADR-016 §5). ~~Trước khi AI-2 xong, hai tool cuối trả `is_error: "Tính năng chưa mở"`~~
+  **AI-2 đã xong (10/12/2026, §17).** Định nghĩa tool đổi ⇒ tăng `prompt_version`.
 - `in_stock` chỉ có nghĩa với gói giao `license_key`; gói `account`/`manual` luôn `in_stock = true` (khớp logic báo giá).
 - Giá trả về là **số nguyên VND**. Model được dặn viết giá theo dạng `1.090.000 ₫`; eval so mọi số tiền trong chữ với
   giá đã xuất hiện trong kết quả tool của hội thoại.
@@ -493,3 +492,22 @@ chặn được bởi giới hạn tốc độ và trần ngày. Tên vai trò s
 - Widget phía web (PR-C8) và cảnh báo vận hành (§11).
 
 **Kiểm thử:** 12 test tích hợp HTTP (`AssistantApiTests`) + 7 test đơn vị; đã thử phá cổng vai trò, kiểm tra chủ của feedback và `ping` ⇒ test đỏ đúng chỗ.
+
+## 17. Đã làm ở AI-2 (10/12/2026)
+
+Hai tool cuối đã chạy thật (vẫn với model giả cho tới B10).
+
+**`get_my_orders`** — qua contract mới `Sales.Contracts.IOrderLookup.RecentForUserAsync(userId, limit)` (chỉ đọc; `OrderLookup` ở Sales, dùng chung `AppDbContext`).
+- `userId` lấy từ `ToolContext` (JWT), schema không có tham số user (test đối chiếu). Test HTTP đầu-cuối: hai khách mỗi người một đơn, model gọi tool ⇒ kết quả gửi lại model chỉ có mã đơn của người đang chat.
+- Trả: `order_code`, `status`, `created_at` (giờ Việt Nam, `dd/MM/yyyy HH:mm` — model không đổi múi giờ), `items[{product_name, variant_name, quantity}]`. **Không** số tiền, SKU, key, thông tin thanh toán.
+- `tool_calls.result_summary` chỉ lưu số lượng và các trạng thái — không mã đơn, không tên sản phẩm. (Nhưng `messages.content` của lượt `tool_results` vẫn chứa kết quả đầy đủ, hết hạn theo `RetentionDays` như mọi tin nhắn.)
+- Mô tả tool nay giải thích 5 trạng thái và dặn chuyển nhân viên khi có sự cố đơn ⇒ **`PromptBuilder.Version` = `2026-12-b`** (cùng lúc sửa `Instructions`: cách dùng `get_my_orders` và `handoff_to_human`). Chưa có hội thoại thật nên việc đóng hội thoại cũ không ảnh hưởng ai.
+
+**`handoff_to_human`** — không ghi DB, không nhận thông tin liên hệ.
+- Phát SSE `handoff {summary}` *trước* câu trả lời cuối; hội thoại chuyển `handed_off` ⇒ tin tiếp theo vào hội thoại đó nhận 409 `assistant.conversation_closed` (khách mở hội thoại mới nếu còn muốn hỏi).
+- Bản tóm tắt gửi ra widget được **che email và dãy ≥ 8 chữ số** (SĐT, CCCD, thẻ) bằng regex. Lý do: tóm tắt do model viết từ lời khách, sẽ được điền vào ô lời nhắn và gửi cho nhân viên; lớp thứ nhất là mô tả tool ("không dữ liệu cá nhân"), regex là lớp thứ hai. Chấp nhận: số tiền có dấu chấm ("5.000.000") không bị che vì chỉ 7 chữ số; số rất dài dính liền (≥ 8 chữ số) sẽ bị che dù không phải SĐT. Đầu vào thô của model vẫn nằm trong `tool_calls.input` (hết hạn theo `RetentionDays`).
+- Kết quả tool dặn model: form đã hiện, không xin số điện thoại/email, không hứa thời gian phản hồi (cửa hàng chưa cam kết SLA).
+
+**Còn lại cho widget (PR-C8):** nhận `handoff` ⇒ mở form liên hệ có sẵn (`LeadKind.Consultation`, ô đồng ý NĐ 13), điền sẵn ô lời nhắn bằng `summary`.
+
+**Kiểm thử:** 7 test đơn vị mới (tool + che dữ liệu), 2 test HTTP đầu-cuối; thử phá (bỏ lọc `UserId`, bỏ che dữ liệu) ⇒ test đỏ đúng chỗ. Sửa kèm: test `Check_stock_maps_counts…` dò chuỗi "999" trong JSON chứa GUID ngẫu nhiên ⇒ trượt ~4 % số lần chạy; đổi sang kiểm "không có giá trị số nào".

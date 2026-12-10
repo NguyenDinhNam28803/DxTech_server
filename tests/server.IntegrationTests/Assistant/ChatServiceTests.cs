@@ -144,7 +144,7 @@ public class ChatServiceTests : IClassFixture<ChatServiceTests.ChatFactory>, IAs
         Assert.Equal("1", await ScalarAsync($"SELECT turn_count::text FROM assistant.conversations WHERE id = '{outcome.ConversationId}'"));
         Assert.Equal("4500", await ScalarAsync($"SELECT cost_micro_usd::text FROM assistant.conversations WHERE id = '{outcome.ConversationId}'"));
         Assert.Equal("", await ScalarAsync($"SELECT coalesce(busy_until::text, '') FROM assistant.conversations WHERE id = '{outcome.ConversationId}'"));
-        Assert.Equal("2026-12-a", await ScalarAsync($"SELECT prompt_version FROM assistant.conversations WHERE id = '{outcome.ConversationId}'"));
+        Assert.Equal(PromptBuilder.Version, await ScalarAsync($"SELECT prompt_version FROM assistant.conversations WHERE id = '{outcome.ConversationId}'"));
     }
 
     [Fact]
