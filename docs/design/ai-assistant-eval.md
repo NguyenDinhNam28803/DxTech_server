@@ -35,7 +35,7 @@ hằng ngày.
 
 Thêm điều kiện toàn bộ: **giá khớp DB 100%**, chữ đầu tiên p95 < 3 giây, chi phí/hội thoại trong ngân sách B10.
 
-**Câu thật của khách (B18):** thêm vào `real-cases.jsonl` cùng định dạng, `source: "real"`. Câu thật được ưu tiên: khi có
+**Câu thật của khách (B18):** nhân viên điền file Excel mẫu (`make_collection_template.py`), `import_real_cases.py` nhập thành `real-cases.jsonl` cùng định dạng, `source: "real"` (từ chối dòng còn dữ liệu cá nhân; câu ra ở trạng thái `[CẦN DUYỆT]`, chưa chấm được cho tới khi điền `expect`). Câu thật được ưu tiên: khi có
 ≥ 60 câu thật, thay dần câu tổng hợp cùng nhóm (giữ đủ số câu mỗi nhóm). AI-P: mỗi câu trả lời bị 👎 có lý do hợp lý ⇒
 thêm thành câu eval v2.
 
