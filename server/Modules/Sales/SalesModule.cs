@@ -47,7 +47,7 @@ public static class SalesModule
             sp.GetRequiredService<Catalog.Contracts.IVariantDirectory>(), sp.GetRequiredService<TimeProvider>()));
         services.AddScoped(sp => new Features.Admin.AdminOrdersHandler(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IKeyReservation>(), sp.GetRequiredService<IPaymentLedger>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<Audit.Contracts.IAdminAudit>(), sp.GetRequiredService<TimeProvider>()));
         services.AddScoped(sp => new Features.Admin.AdminCustomersHandler(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>()));
         services.AddScoped(sp => new Features.Admin.AdminExportHandler(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDirectory>(), sp.GetRequiredService<Audit.Contracts.IAdminAudit>(),

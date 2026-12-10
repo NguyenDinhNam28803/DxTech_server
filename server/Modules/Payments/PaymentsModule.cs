@@ -36,7 +36,8 @@ public static class PaymentsModule
             .ValidateOnStart();
         services.AddScoped<Contracts.IPaymentLedger, Features.Admin.PaymentLedger>();
         services.AddScoped(sp => new Features.Admin.ResolvePaymentHandler(
-            sp.GetRequiredService<Infrastructure.Persistence.AppDbContext>(), sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<Infrastructure.Persistence.AppDbContext>(), sp.GetRequiredService<Audit.Contracts.IAdminAudit>(),
+            sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<WebhookMaintenance>();
         services.AddHostedService(sp => sp.GetRequiredService<WebhookMaintenance>());
         return services;

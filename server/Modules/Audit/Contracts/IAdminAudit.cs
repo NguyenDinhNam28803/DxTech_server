@@ -55,6 +55,13 @@ public static class AuditActions
     public const string CouponDeactivate = "coupon.deactivate";
     public const string CouponLimitRaisedLate = "coupon.limit_raised_late";
 
+    // PR-33: thao tác tiền và kho — trước đó chỉ có vết rải ở lịch sử đơn / ghi chú đối soát / lô nhập (NT-4, Q-NT4-1).
+    public const string OrderCancel = "order.cancel";
+    public const string OrderRefund = "order.refund";
+    public const string OrderFulfill = "order.fulfill";
+    public const string PaymentResolve = "payment.resolve";
+    public const string InventoryImport = "inventory.import";
+
     public static readonly IReadOnlyList<string> All =
     [
         UserLock, UserUnlock,
@@ -62,6 +69,7 @@ public static class AuditActions
         VariantCreate, VariantUpdate, VariantPriceChange, VariantSetDefault, VariantActivate, VariantDeactivate, VariantDelete,
         ExportOrders, ExportCustomers,
         CouponCreate, CouponUpdate, CouponActivate, CouponDeactivate, CouponLimitRaisedLate,
+        OrderCancel, OrderRefund, OrderFulfill, PaymentResolve, InventoryImport,
     ];
 }
 
@@ -73,8 +81,11 @@ public static class AuditEntityTypes
     public const string Variant = "variant";
     public const string Export = "export";
     public const string Coupon = "coupon";
+    public const string Order = "order";
+    public const string Payment = "payment";
+    public const string Inventory = "inventory";
 
-    public static readonly IReadOnlyList<string> All = [User, Product, Variant, Export, Coupon];
+    public static readonly IReadOnlyList<string> All = [User, Product, Variant, Export, Coupon, Order, Payment, Inventory];
 }
 
 /// <summary>Giới hạn độ dài lý do — dùng chung cho kiểm tra đầu vào ở handler và CHECK trong DB.</summary>

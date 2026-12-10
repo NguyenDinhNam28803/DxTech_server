@@ -73,7 +73,7 @@ public class AuditTests
 
     [Theory]
     [InlineData("user.delete", "user", "x", null)]          // thao tác không có trong danh sách
-    [InlineData("user.lock", "order", "x", null)]           // loại đối tượng không có
+    [InlineData("user.lock", "invoice", "x", null)]           // loại đối tượng không có
     [InlineData("user.lock", "user", "", null)]             // thiếu id
     [InlineData("user.lock", "user", "x", "ab")]            // lý do < 3 ký tự
     [InlineData("user.lock", "user", "x", "   ")]

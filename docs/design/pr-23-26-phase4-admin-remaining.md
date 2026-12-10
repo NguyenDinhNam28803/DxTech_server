@@ -187,6 +187,26 @@ Những điểm làm khác hoặc chi tiết hơn bản thiết kế, kèm lý d
 | — | CHECK thêm `entity_id` 1–100 ký tự, `before/after` phải là object JSON | DB tự chặn dữ liệu sai, không chỉ dựa vào code |
 | — | SQL thu hồi quyền **chép nguyên văn** vào migration (không tham chiếu hằng số) | Migration đã chạy không được đổi theo code sau này; unit test so 3 bản (class, migration, roles.sql) |
 
+## A10. Bổ sung PR-33 (10/12/2026): nhật ký phủ thêm đơn hàng, khoản tiền, kho key
+
+Khi soạn kịch bản nghiệm thu NT-4 phát hiện nhật ký admin **chưa ghi** huỷ/hoàn tiền/giao tay đơn, xử lý khoản lệch và nhập key
+(dấu vết nằm rải ở `order_status_history`, `payments.resolved_*`, `inventory.import_batches`). Chọn phương án B: ghi vào nhật ký chung.
+
+| Hành động | Loại đối tượng | `entity_id` | `before` → `after` | Lý do lấy từ |
+|---|---|---|---|---|
+| `order.cancel` | `order` | mã đơn | `pending_payment` → `cancelled` + `totalVnd` | lý do admin nhập |
+| `order.refund` | `order` | mã đơn | trạng thái cũ → `refunded` + `totalVnd`, `revokeKeys` | lý do admin nhập |
+| `order.fulfill` | `order` | mã đơn | `paid` → `fulfilled` | ghi chú admin |
+| `payment.resolve` | `payment` | id khoản tiền | `matchStatus`, `resolved:false` → `amountVnd`, `resolved:true` | ghi chú xử lý (cắt 500 ký tự) |
+| `inventory.import` | `inventory` | id lô nhập | — → `sku`, `total`, `inserted`, `duplicates`, `invalid` | ghi chú lô; **không bao giờ ghi nội dung key** |
+
+Quyết định kỹ thuật:
+- **Cùng transaction với thay đổi**: `IAdminAudit.Record` chỉ `db.Add`; `SaveChanges` của handler ghi cả hai. Audit lỗi ⇒ hành động không xảy ra (và ngược lại). Với nhập key, `KeyImporter` nhận `beforeCommit` để gắn dòng nhật ký vào đúng transaction của lô; chế độ chạy thử (dry-run) không ghi gì.
+- **Chỉ ghi khi thành công**: thử huỷ đơn đã trả tiền (409), lý do sai (400), dry-run… không tạo dòng nhật ký (test kiểm tra đúng một dòng ở nhánh thành công, không dòng ở nhánh lỗi).
+- **Migration** `Audit_OrderPaymentInventoryActions` thay hai CHECK (`ck_admin_actions_action`, `ck_admin_actions_entity_type`) bằng danh sách mới sinh từ `AuditActions.All` / `AuditEntityTypes.All`. `Down()` khôi phục danh sách cũ nên **sẽ lỗi nếu đã có dòng mới** — chủ ý (không âm thầm xoá bằng chứng).
+- Ví dụ "loại đối tượng không hợp lệ" trong test đổi từ `order` sang `invoice` vì `order` nay hợp lệ.
+- Client: nhãn tiếng Việt + hiện đủ mã đơn (bản vá `DXTechs-PR33-nhat-ky-nhan-client.patch`).
+
 Bản sửa code review đi kèm: S3 (`PageRequest` chặn trang ≤ 100.000), S4 (`KeyImportRejectedException`), S5
 (`role` sai ⇒ 400 `identity.bad_role`, đổi `IUserDirectory.ListAsync` sang `Result<…>`), N1 (chú thích `Error.cs` + ADR-004).
 

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using server.Infrastructure.Persistence;
 using server.Infrastructure.Persistence.Conversions;
+using server.Modules.Audit.Contracts;
 using server.Modules.Catalog.Contracts;
 using server.Modules.Inventory.Domain;
 using server.Modules.Inventory.Features.Import;
@@ -36,12 +37,14 @@ public sealed class AdminInventoryHandler
     private readonly AppDbContext _db;
     private readonly IVariantDirectory _variants;
     private readonly KeyImporter _importer;
+    private readonly IAdminAudit _audit;
 
-    internal AdminInventoryHandler(AppDbContext db, IVariantDirectory variants, KeyImporter importer)
+    internal AdminInventoryHandler(AppDbContext db, IVariantDirectory variants, KeyImporter importer, IAdminAudit audit)
     {
         _db = db;
         _variants = variants;
         _importer = importer;
+        _audit = audit;
     }
 
     /// <summary>Mọi gói giao bằng license key (kể cả đang tắt), ít hàng trước — admin thấy ngay gói sắp hết.</summary>
@@ -122,7 +125,12 @@ public sealed class AdminInventoryHandler
         try
         {
             ImportReport r = await _importer.RunAsync(
-                sku, request.Keys!.Split('\n'), "web", note, request.DryRun, ct, ImportSource.Admin, adminId);
+                sku, request.Keys!.Split('\n'), "web", note, request.DryRun, ct, ImportSource.Admin, adminId,
+                // Nhật ký chung (PR-33), cùng transaction với lô key; "Kiểm tra" (dry-run) không ghi gì. Chỉ SKU và số đếm —
+                // không bao giờ có nội dung key.
+                beforeCommit: batch => _audit.Record(adminId, AuditActions.InventoryImport, AuditEntityTypes.Inventory,
+                    batch.Id.ToString(), AuditReason.Normalize(note),
+                    after: new { sku, total = batch.TotalRows, inserted = batch.InsertedRows, duplicates = batch.DuplicateRows, invalid = batch.InvalidRows }));
             return new ImportKeysResult(r.Sku, r.Total, r.Inserted, r.Duplicates, r.Invalid.Count, r.Invalid.Take(50).ToList(), r.DryRun, r.BatchId);
         }
         catch (KeyImportRejectedException ex)

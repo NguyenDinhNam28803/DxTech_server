@@ -32,7 +32,8 @@ public static class InventoryModule
         services.AddScoped(sp => new Features.Admin.AdminInventoryHandler(
             sp.GetRequiredService<Infrastructure.Persistence.AppDbContext>(),
             sp.GetRequiredService<Catalog.Contracts.IVariantDirectory>(),
-            sp.GetRequiredService<KeyImporter>()));
+            sp.GetRequiredService<KeyImporter>(),
+            sp.GetRequiredService<Audit.Contracts.IAdminAudit>()));
         return services;
     }
 

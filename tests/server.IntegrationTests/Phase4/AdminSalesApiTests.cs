@@ -138,6 +138,26 @@ public class AdminSalesApiTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         return (T)(await new NpgsqlCommand(sql, conn).ExecuteScalarAsync())!;
     }
 
+    /// <summary>Các dòng nhật ký quản trị (PR-33) của một đối tượng, mới nhất trước: (action, actor, reason, before, after).</summary>
+    private static async Task<List<(string Action, Guid? Actor, string? Reason, string? Before, string? After)>> AuditAsync(string entityType, string entityId)
+    {
+        await using var conn = new NpgsqlConnection(ApiFactory.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(
+            "SELECT action, actor_id, reason, before::text, after::text FROM audit.admin_actions WHERE entity_type = @t AND entity_id = @i ORDER BY id DESC", conn);
+        cmd.Parameters.AddWithValue("t", entityType);
+        cmd.Parameters.AddWithValue("i", entityId);
+        var rows = new List<(string, Guid?, string?, string?, string?)>();
+        await using NpgsqlDataReader r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            rows.Add((r.GetString(0), r.IsDBNull(1) ? null : r.GetGuid(1), r.IsDBNull(2) ? null : r.GetString(2),
+                r.IsDBNull(3) ? null : r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4)));
+        }
+
+        return rows;
+    }
+
     private static string Status(JsonDocument d) => d.RootElement.GetProperty("status").GetString()!;
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
@@ -340,6 +360,15 @@ public class AdminSalesApiTests(ApiFactory factory) : IClassFixture<ApiFactory>,
 
         (await JsonAsync(HttpMethod.Post, $"/api/admin/orders/{order.Code}/cancel", admin.Token, new { }, HttpStatusCode.Conflict)).Dispose();
         (await JsonAsync(HttpMethod.Post, $"/api/admin/orders/{order.Code}/refund", admin.Token, new { reason = "Không được", revokeKeys = false }, HttpStatusCode.Conflict)).Dispose();
+
+        // PR-33: một dòng nhật ký chung — chỉ cho lần thành công; hai lần bị 409 không để lại gì.
+        var audit = await AuditAsync("order", order.Code);
+        (string action, Guid? actor, string? reason, string? before, string? after) = Assert.Single(audit);
+        Assert.Equal("order.cancel", action);
+        Assert.Equal(admin.Id, actor);
+        Assert.Equal("Khách gọi điện nhờ huỷ", reason);
+        Assert.Contains("pending_payment", before);
+        Assert.Contains("cancelled", after);
     }
 
     [Fact]
@@ -367,6 +396,16 @@ public class AdminSalesApiTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         Assert.Empty(mine.Lines[0].Keys);
 
         (await JsonAsync(HttpMethod.Post, $"/api/admin/orders/{order.Code}/refund", admin.Token, new { reason = "Lần hai", revokeKeys = true }, HttpStatusCode.Conflict)).Dispose();
+
+        // PR-33: đúng một dòng (lần thiếu lý do và lần hai bị 409 không ghi), có lý do, số tiền và cờ thu hồi key.
+        var audit = await AuditAsync("order", order.Code);
+        (string action, Guid? actor, string? reason, string? before, string? after) = Assert.Single(audit);
+        Assert.Equal("order.refund", action);
+        Assert.Equal(admin.Id, actor);
+        Assert.Equal("Key lỗi kích hoạt, đã hoàn 1.000.000đ", reason);
+        Assert.Contains("fulfilled", before);
+        Assert.Contains("\"revokeKeys\": true", after);
+        Assert.Contains("1000000", after);
     }
 
     [Fact]
@@ -404,6 +443,11 @@ public class AdminSalesApiTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         Assert.Equal("Đã cài từ xa qua UltraViewer", after.RootElement.GetProperty("timeline").EnumerateArray().Last().GetProperty("reason").GetString());
 
         (await JsonAsync(HttpMethod.Post, $"/api/admin/orders/{order.Code}/fulfill", admin.Token, new { }, HttpStatusCode.Conflict)).Dispose();
+
+        (string action, Guid? actor, string? reason, _, _) = Assert.Single(await AuditAsync("order", order.Code));
+        Assert.Equal("order.fulfill", action);
+        Assert.Equal(admin.Id, actor);
+        Assert.Equal("Đã cài từ xa qua UltraViewer", reason);
     }
 
     // ---------- Khoản tiền lệch ----------
@@ -433,6 +477,14 @@ public class AdminSalesApiTests(ApiFactory factory) : IClassFixture<ApiFactory>,
         Assert.Equal(admin.Id, await ScalarAsync<Guid>($"SELECT resolved_by FROM payments.payments WHERE id = '{id}'"));
         (await JsonAsync(HttpMethod.Post, $"/api/admin/payments/{id}/resolve", admin.Token, new { note = "Lần hai ghi đè" }, HttpStatusCode.Conflict)).Dispose();
         Assert.Equal("Đã gọi khách, hoàn 777.000đ qua VCB", await ScalarAsync<string>($"SELECT resolution_note FROM payments.payments WHERE id = '{id}'"));
+
+        // PR-33: đúng một dòng — lần thiếu ghi chú (400) và lần hai (409) không ghi.
+        (string action, Guid? actor, string? reason, string? before, string? after) = Assert.Single(await AuditAsync("payment", id.ToString()));
+        Assert.Equal("payment.resolve", action);
+        Assert.Equal(admin.Id, actor);
+        Assert.Equal("Đã gọi khách, hoàn 777.000đ qua VCB", reason);
+        Assert.Contains("\"resolved\": false", before);
+        Assert.Contains("777000", after);
         (await JsonAsync(HttpMethod.Post, $"/api/admin/payments/{Guid.NewGuid()}/resolve", admin.Token, new { note = "Không có" }, HttpStatusCode.NotFound)).Dispose();
     }
 
@@ -467,6 +519,18 @@ public class AdminSalesApiTests(ApiFactory factory) : IClassFixture<ApiFactory>,
             Assert.Equal("admin", await ScalarAsync<string>($"SELECT source FROM inventory.import_batches WHERE id = '{batch}'"));
             Assert.Equal(admin.Id, await ScalarAsync<Guid>($"SELECT imported_by FROM inventory.import_batches WHERE id = '{batch}'"));
             Assert.Equal("web", await ScalarAsync<string>($"SELECT file_name FROM inventory.import_batches WHERE id = '{batch}'"));
+
+            // PR-33: "Kiểm tra" (dry-run) không ghi gì; lần nhập thật ghi đúng một dòng, có SKU + số đếm, KHÔNG có nội dung key.
+            (string action, Guid? actor, string? reason, _, string? after) = Assert.Single(await AuditAsync("inventory", batch.ToString()));
+            Assert.Equal("inventory.import", action);
+            Assert.Equal(admin.Id, actor);
+            Assert.Equal("HĐ 0001234", reason);
+            Assert.Contains(v.Sku, after);
+            Assert.Contains("\"inserted\": 2", after);
+            Assert.DoesNotContain(k1, after);
+            Assert.DoesNotContain(k2, after);
+            Assert.Equal(1, await ScalarAsync<long>(
+                $"SELECT count(*) FROM audit.admin_actions WHERE action = 'inventory.import' AND after->>'sku' = '{v.Sku}'"));
         }
 
         using (JsonDocument again = await JsonAsync(HttpMethod.Post, "/api/admin/inventory/import", admin.Token, new { sku = v.Sku, keys = $"{k2}\n" }))

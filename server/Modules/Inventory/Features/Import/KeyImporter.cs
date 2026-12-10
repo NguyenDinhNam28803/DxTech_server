@@ -22,7 +22,7 @@ internal sealed class KeyImporter(AppDbContext db, IVariantDirectory variants, L
 
     public async Task<ImportReport> RunAsync(
         string sku, IEnumerable<string> lines, string fileName, string? note, bool dryRun, CancellationToken ct,
-        ImportSource source = ImportSource.Cli, Guid? importedBy = null)
+        ImportSource source = ImportSource.Cli, Guid? importedBy = null, Action<ImportBatch>? beforeCommit = null)
     {
         VariantRef variant = await variants.FindBySkuAsync(sku, ct)
             ?? throw new KeyImportRejectedException($"Không có gói SKU '{sku}' (hoặc đã xoá).");
@@ -91,6 +91,12 @@ internal sealed class KeyImporter(AppDbContext db, IVariantDirectory variants, L
         }
 
         batch.Record(inserted, duplicates, invalid.Count);
+        if (!dryRun)
+        {
+            // Chỗ để người gọi ghi thêm (nhật ký quản trị, PR-33) vào CÙNG transaction với lô key.
+            beforeCommit?.Invoke(batch);
+        }
+
         await db.SaveChangesAsync(ct);
         if (dryRun)
         {

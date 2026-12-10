@@ -427,7 +427,7 @@ namespace server.Infrastructure.Persistence.Migrations
 
                     b.ToTable("admin_actions", "audit", t =>
                         {
-                            t.HasCheckConstraint("ck_admin_actions_action", "action IN ('user.lock', 'user.unlock', 'product.create', 'product.update', 'product.activate', 'product.deactivate', 'product.delete', 'variant.create', 'variant.update', 'variant.price_change', 'variant.set_default', 'variant.activate', 'variant.deactivate', 'variant.delete', 'export.orders', 'export.customers', 'coupon.create', 'coupon.update', 'coupon.activate', 'coupon.deactivate', 'coupon.limit_raised_late')");
+                            t.HasCheckConstraint("ck_admin_actions_action", "action IN ('user.lock', 'user.unlock', 'product.create', 'product.update', 'product.activate', 'product.deactivate', 'product.delete', 'variant.create', 'variant.update', 'variant.price_change', 'variant.set_default', 'variant.activate', 'variant.deactivate', 'variant.delete', 'export.orders', 'export.customers', 'coupon.create', 'coupon.update', 'coupon.activate', 'coupon.deactivate', 'coupon.limit_raised_late', 'order.cancel', 'order.refund', 'order.fulfill', 'payment.resolve', 'inventory.import')");
 
                             t.HasCheckConstraint("ck_admin_actions_after", "after IS NULL OR jsonb_typeof(after) = 'object'");
 
@@ -435,7 +435,7 @@ namespace server.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_admin_actions_entity_id", "char_length(entity_id) BETWEEN 1 AND 100");
 
-                            t.HasCheckConstraint("ck_admin_actions_entity_type", "entity_type IN ('user', 'product', 'variant', 'export', 'coupon')");
+                            t.HasCheckConstraint("ck_admin_actions_entity_type", "entity_type IN ('user', 'product', 'variant', 'export', 'coupon', 'order', 'payment', 'inventory')");
 
                             t.HasCheckConstraint("ck_admin_actions_reason", "reason IS NULL OR char_length(reason) BETWEEN 3 AND 500");
                         });

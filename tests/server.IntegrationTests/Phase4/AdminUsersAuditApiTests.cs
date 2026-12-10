@@ -169,7 +169,7 @@ public class AdminUsersAuditApiTests(ApiFactory factory) : IClassFixture<ApiFact
     public async Task Audit_filters_are_validated_and_huge_pages_return_empty_instead_of_500()
     {
         Account admin = await AccountAsync("admin");
-        await AssertProblemAsync(await SendAsync(HttpMethod.Get, "/api/admin/audit?entityType=order", admin.Token),
+        await AssertProblemAsync(await SendAsync(HttpMethod.Get, "/api/admin/audit?entityType=invoice", admin.Token),
             HttpStatusCode.BadRequest, "audit.bad_filter");
         await AssertProblemAsync(await SendAsync(HttpMethod.Get, "/api/admin/audit?action=user.delete", admin.Token),
             HttpStatusCode.BadRequest, "audit.bad_filter");

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using server.Infrastructure.Persistence;
 using server.Infrastructure.Persistence.Conversions;
+using server.Modules.Audit.Contracts;
 using server.Modules.Inventory.Contracts;
 using server.Modules.Payments.Contracts;
 using server.Modules.Sales.Domain;
@@ -13,7 +14,8 @@ namespace server.Modules.Sales.Features.Admin;
 
 /// <summary>
 /// Quản lý đơn cho admin (Phase 4): danh sách, chi tiết, huỷ đơn chờ, ghi nhận hoàn tiền, xác nhận đã giao tay.
-/// Mọi thay đổi trạng thái ghi một dòng <c>order_status_history</c> (actor = admin, kèm id người làm) — đó là audit trail.
+/// Mọi thay đổi trạng thái ghi một dòng <c>order_status_history</c> (actor = admin, kèm id người làm) VÀ một dòng nhật ký quản trị
+/// chung (PR-33) trong cùng transaction — để "hôm qua ai đã hoàn tiền đơn nào" tra được một chỗ ở tab Nhật ký.
 /// Ghi đè đồng thời (webhook / job hết hạn / khách huỷ cùng lúc) bị <c>xmin</c> chặn ⇒ 409, admin tải lại.
 /// Hoàn tiền ở đây là GHI NHẬN: việc chuyển tiền trả khách làm ở ngân hàng.
 /// </summary>
@@ -24,13 +26,15 @@ public sealed class AdminOrdersHandler
     private readonly AppDbContext _db;
     private readonly IKeyReservation _keys;
     private readonly IPaymentLedger _payments;
+    private readonly IAdminAudit _audit;
     private readonly TimeProvider _time;
 
-    internal AdminOrdersHandler(AppDbContext db, IKeyReservation keys, IPaymentLedger payments, TimeProvider time)
+    internal AdminOrdersHandler(AppDbContext db, IKeyReservation keys, IPaymentLedger payments, IAdminAudit audit, TimeProvider time)
     {
         _db = db;
         _keys = keys;
         _payments = payments;
+        _audit = audit;
         _time = time;
     }
 
@@ -164,6 +168,8 @@ public sealed class AdminOrdersHandler
         order.Cancel(OrderCancelReason.Admin, now);
         _db.Add(new OrderStatusHistory(order.Id, OrderStatus.PendingPayment, OrderStatus.Cancelled, OrderActorType.Admin, now, adminId,
             reason.Value ?? "admin_cancel"));
+        _audit.Record(adminId, AuditActions.OrderCancel, AuditEntityTypes.Order, order.Code, reason.Value,
+            before: new { status = S(OrderStatus.PendingPayment) }, after: new { status = S(OrderStatus.Cancelled), totalVnd = order.TotalVnd });
         if (!await TrySaveAsync(ct))
         {
             return Changed();
@@ -203,6 +209,9 @@ public sealed class AdminOrdersHandler
         order.Status = OrderStatus.Refunded;
         order.RefundedAt = now;
         _db.Add(new OrderStatusHistory(order.Id, from, OrderStatus.Refunded, OrderActorType.Admin, now, adminId, reason.Value));
+        _audit.Record(adminId, AuditActions.OrderRefund, AuditEntityTypes.Order, order.Code, reason.Value,
+            before: new { status = S(from) },
+            after: new { status = S(OrderStatus.Refunded), totalVnd = order.TotalVnd, revokeKeys = request.RevokeKeys });
         if (!await TrySaveAsync(ct))
         {
             return Changed();
@@ -257,6 +266,8 @@ public sealed class AdminOrdersHandler
         order.FulfilledAt = now;
         _db.Add(new OrderStatusHistory(order.Id, OrderStatus.Paid, OrderStatus.Fulfilled, OrderActorType.Admin, now, adminId,
             note.Value ?? "manual_delivery"));
+        _audit.Record(adminId, AuditActions.OrderFulfill, AuditEntityTypes.Order, order.Code, note.Value,
+            before: new { status = S(OrderStatus.Paid) }, after: new { status = S(OrderStatus.Fulfilled) });
         return await TrySaveAsync(ct) ? await LoadAsync(order.Id, ct) : Changed();
     }
 
