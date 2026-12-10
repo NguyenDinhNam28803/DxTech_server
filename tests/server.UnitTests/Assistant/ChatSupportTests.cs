@@ -293,4 +293,44 @@ public class ChatSupportTests
         Assert.True(validator.Validate(null, Options(o => o.Thinking = "always")).Failed);
         Assert.True(validator.Validate(null, Options(o => { o.MessagesPerMinute = 100; o.MessagesPerHour = 10; })).Failed);
     }
+
+    [Fact]
+    public void Allowed_roles_default_to_staff_only_and_unknown_roles_fail_validation()
+    {
+        var validator = new AssistantOptionsValidator();
+        Assert.Equal(["admin", "editor"], new AssistantOptions().AllowedRoles);
+        Assert.True(validator.Validate(null, Options(o => o.AllowedRoles = [])).Succeeded);
+        Assert.True(validator.Validate(null, Options(o => o.AllowedRoles = ["customer", "editor", "admin"])).Succeeded);
+        Assert.True(validator.Validate(null, Options(o => o.AllowedRoles = ["Admin"])).Failed); // phân biệt hoa/thường như claim trong token
+        Assert.True(validator.Validate(null, Options(o => o.AllowedRoles = ["superuser"])).Failed);
+    }
+
+    [Theory]
+    [InlineData(true, "admin", true)]
+    [InlineData(true, "editor", true)]
+    [InlineData(true, "customer", false)]
+    [InlineData(true, null, false)]
+    [InlineData(false, "admin", false)]
+    public void Access_requires_the_feature_on_an_authenticated_user_and_an_allowed_role(bool enabled, string? role, bool expected)
+    {
+        var access = new AssistantAccess(Microsoft.Extensions.Options.Options.Create(new AssistantOptions { Enabled = enabled }));
+        var identity = new System.Security.Claims.ClaimsIdentity(
+            role is null ? [] : [new System.Security.Claims.Claim("role", role)], authenticationType: "test");
+        Assert.Equal(expected, access.Allows(new System.Security.Claims.ClaimsPrincipal(identity)));
+    }
+
+    [Fact]
+    public void Anonymous_visitors_never_pass_the_gate_and_see_the_widget_only_when_every_role_is_allowed()
+    {
+        AssistantAccess Build(bool enabled, string[] roles) => new(Microsoft.Extensions.Options.Options.Create(new AssistantOptions { Enabled = enabled, AllowedRoles = roles }));
+        var anonymous = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity());
+
+        Assert.False(Build(true, []).Allows(anonymous));
+        Assert.False(Build(true, []).Allows(null));
+        Assert.True(Build(true, []).EnabledForAnonymous);
+        Assert.False(Build(true, ["admin"]).EnabledForAnonymous);
+        Assert.False(Build(false, []).EnabledForAnonymous);
+        Assert.True(new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("role", "customer")], "test"))
+            is var customer && Build(true, []).Allows(customer));
+    }
 }

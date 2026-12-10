@@ -14,6 +14,17 @@ public sealed class AssistantOptions
     /// <summary>Bật trợ lý (AI-1b trở đi). Job xoá dữ liệu cũ chạy cả khi tắt — dữ liệu đã có vẫn phải hết hạn đúng hẹn.</summary>
     public bool Enabled { get; set; }
 
+    /// <summary>
+    /// Vai trò được dùng trợ lý (so với claim <c>role</c> của access token). Mặc định chỉ nhân viên (<c>admin</c>, <c>editor</c>) cho tới khi
+    /// qua eval và AI-P (thiết kế mục 10); <b>rỗng = mọi tài khoản đã đăng nhập</b>. Vai trò không được phép thấy 404 như thể tính năng không tồn tại.
+    /// Claim có thể cũ tới 15 phút (tuổi thọ access token) — chi phí vẫn bị chặn bởi giới hạn tốc độ và trần ngày.
+    /// </summary>
+    public string[] AllowedRoles { get; set; } = ["admin", "editor"];
+
+    /// <summary>Chu kỳ gửi dòng <c>: ping</c> khi stream đang im lặng (giây) — giữ kết nối qua Nginx/proxy trong lúc chờ model hoặc tool.</summary>
+    [Range(1, 60)]
+    public int SsePingSeconds { get; set; } = 15;
+
     /// <summary>Hội thoại không có tin mới quá số ngày này thì bị xoá (ADR-016 §10, NĐ 13/2023).</summary>
     [Range(1, 365)]
     public int RetentionDays { get; set; } = 90;
@@ -105,6 +116,15 @@ internal sealed class AssistantOptionsValidator : IValidateOptions<AssistantOpti
         if (!ThinkingModes.Contains(o.Thinking))
         {
             errors.Add($"Assistant:Thinking phải là một trong: {string.Join(", ", ThinkingModes)}.");
+        }
+
+        string[] known = ["customer", "editor", "admin"];
+        foreach (string role in o.AllowedRoles ?? [])
+        {
+            if (!known.Contains(role))
+            {
+                errors.Add($"Assistant:AllowedRoles chứa vai trò lạ \"{role}\" (hợp lệ: {string.Join(", ", known)}; để rỗng nếu muốn mở cho mọi tài khoản đã đăng nhập).");
+            }
         }
 
         if (o.MessagesPerMinute > o.MessagesPerHour)

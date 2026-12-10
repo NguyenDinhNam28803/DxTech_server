@@ -464,3 +464,32 @@ thinking trên model thật, chạy eval, endpoint SSE (AI-1b).
 | Tích hợp | `ICatalogSearch`: tìm (không dấu, hoa/thường), lọc, giới hạn, ẩn sản phẩm/danh mục, chi tiết, tra gói theo id, tóm tắt không giá | 11 |
 
 Đã thử phá: bỏ kiểm tra lượt cụt và kiểm tra trần vòng ⇒ hai test đỏ đúng chỗ.
+
+## 16. Đã làm ở AI-1b — phần HTTP (10/12/2026)
+
+Vẫn chạy hoàn toàn bằng model giả; chưa có client model thật nên `Assistant:Enabled=true` trên production vẫn cho ra sự kiện `error`
+`assistant.llm_error` — **không bật cờ trước B10**.
+
+| Endpoint | Hành vi đã làm | Khác thiết kế §3 |
+|---|---|---|
+| `GET /api/assistant/status` | Luôn 200. Có token ⇒ `enabled` theo vai trò của người đó; không token ⇒ `true` chỉ khi mọi vai trò đều được dùng. `notice` nêu rõ lưu 90 ngày (`RetentionDays`) | Tự xác thực trong action thay vì `[Authorize]` để khách ẩn danh nhận câu trả lời "không hiện" thay vì 401. **Chữ trong `notice` là tạm — chờ B9 (văn bản đồng ý)** |
+| `POST /api/assistant/chat` | SSE theo §8; lỗi trước `meta` là ProblemDetails (400/404/409/429/503), lỗi sau đó là sự kiện `error` (HTTP vẫn 200); `: ping` mỗi `Assistant:SsePingSeconds` (15 s); huỷ kết nối ⇒ ChatService bỏ lượt dở và nhả khoá | Giới hạn tốc độ lấy từ `ChatRateLimiter` (trong bộ nhớ); 429 mã `rate_limited` kèm `Retry-After`. Tin sai độ dài vẫn tốn một lượt trong hạn mức (không đáng kể) |
+| `GET /api/assistant/conversations/{id}` | Chủ hội thoại; chỉ chữ (tin khách + lượt model có chữ), kèm `canContinue` và đánh giá 👍/👎 đã gửi | **Thẻ sản phẩm không có trong lịch sử** (chỉ phát lúc chat; giá luôn nằm trên trang sản phẩm). Muốn có thì phải lưu thẻ — migration, để AI-P quyết |
+| `POST /api/assistant/messages/{id}/feedback` | `rating` ±1, `reason` ≤ 500 (cắt khoảng trắng); chỉ lượt model của hội thoại của mình, còn lại 404 `assistant.message_not_found`; gửi lại thì ghi đè (một dòng/câu, xử lý cả đua hai lần bấm đầu tiên) | — |
+| `GET /api/admin/assistant/usage` | Admin: chi phí ƯỚC TÍNH 30 ngày theo ngày × model, hôm nay so với `DailyBudgetUsd`, lũy kế tháng | Chưa làm danh sách/xem nội dung hội thoại (xem dưới) |
+
+**Cổng vai trò (`Assistant:AllowedRoles`, mặc định `["admin","editor"]`, rỗng = mọi tài khoản đã đăng nhập).** Mọi endpoint trên (trừ `status`)
+trả **404** cho vai trò không được phép — như thể tính năng không tồn tại. Một lớp duy nhất (`AssistantAccess`) quyết định cho cả `status` và các endpoint
+còn lại nên widget và server không thể lệch nhau. Chấp nhận: claim `role` có thể cũ tới 15 phút (tuổi thọ access token); tài khoản bị khoá/hạ quyền vẫn
+chặn được bởi giới hạn tốc độ và trần ngày. Tên vai trò sai chính tả (`Admin`, `superuser`) ⇒ **không khởi động** (kiểm khi cấu hình, không để lộ thành "ai cũng bị 404").
+
+**Quyết định kỹ thuật**
+- Controller `public` nhưng dịch vụ bên dưới `internal` (không để lộ kiểu nội bộ ra ngoài module) ⇒ lấy dịch vụ từ `RequestServices` trong thân action. Đổi lại: không thấy phụ thuộc ở hàm tạo; test HTTP bù lại.
+- `SseChatSink` ghi header lười (chỉ ở `meta`) và mọi lần ghi đi qua một `SemaphoreSlim` vì tác vụ `ping` chạy song song với vòng chat. JSON không escape `\uXXXX` cho tiếng Việt, vẫn một dòng/sự kiện.
+- Nginx: `deploy/vps/ai1b-nginx.py|.sh` thêm `location = /api/assistant/chat` vào block `api.dxtechs.com`, **sao chép** phần proxy từ `location /api/` hiện có (không đoán cấu hình production) rồi đặt lại `proxy_buffering off; gzip off; proxy_read_timeout 120s`. Idempotent, từ chối cấu hình lạ, `nginx -t` + tự khôi phục; test `test-ai1b-nginx.sh` chạy trong CI (có `nginx -t` thật). **Chạy `ai1b-nginx.sh` trên VPS trước khi bật cờ.**
+
+**Chưa làm ở bước này (vì sao)**
+- Admin xem danh sách/nội dung hội thoại, lọc 👎: là đọc tin nhắn riêng của khách ⇒ cần quyết định quyền riêng tư (ghi nhật ký mỗi lần admin xem; văn bản đồng ý — B9) trước khi viết code.
+- Widget phía web (PR-C8) và cảnh báo vận hành (§11).
+
+**Kiểm thử:** 12 test tích hợp HTTP (`AssistantApiTests`) + 7 test đơn vị; đã thử phá cổng vai trò, kiểm tra chủ của feedback và `ping` ⇒ test đỏ đúng chỗ.

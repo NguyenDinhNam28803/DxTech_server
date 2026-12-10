@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using server.Modules.Assistant.Llm;
 using server.Modules.Assistant.Features;
 using server.Modules.Assistant.Features.Chat;
+using server.Modules.Assistant.Features.Conversations;
 using server.Modules.Assistant.Features.Tools;
 using server.Modules.Assistant.Jobs;
 
@@ -40,6 +41,12 @@ public static class AssistantModule
         services.AddSingleton<ChatRateLimiter>();
         services.AddScoped<DailyBudget>();
         services.AddScoped<ChatService>();
+
+        // AI-1b: điểm vào HTTP (AssistantController lấy các dịch vụ này từ RequestServices vì chúng là internal).
+        services.AddSingleton<AssistantAccess>();
+        services.AddScoped<ConversationHistoryHandler>();
+        services.AddScoped<FeedbackHandler>();
+        services.AddScoped<UsageHandler>();
 
         services.AddSingleton<AssistantRetention>();
         services.AddHostedService(sp => sp.GetRequiredService<AssistantRetention>());
