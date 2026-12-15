@@ -40,6 +40,7 @@ public static class CatalogModule
         services.AddScoped<Contracts.IVariantPricing, VariantPricing>();
         services.AddScoped<Contracts.IVariantDirectory, VariantDirectory>();
         services.AddScoped<Contracts.IProductSitemap, ProductSitemap>();
+        services.AddScoped<Contracts.ICatalogSearch, CatalogSearch>();
         return services;
     }
 

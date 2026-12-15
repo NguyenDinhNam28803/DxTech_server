@@ -48,7 +48,20 @@ internal sealed class AssistantRetention(
 
     public async Task<int> RunOnceAsync(CancellationToken ct)
     {
-        DateTimeOffset cutoff = time.GetUtcNow() - TimeSpan.FromDays(options.Value.RetentionDays);
+        DateTimeOffset now = time.GetUtcNow();
+        DateTimeOffset cutoff = now - TimeSpan.FromDays(options.Value.RetentionDays);
+
+        // Nhả khoá busy_until bị treo quá hạn nếu process dừng đột ngột giữa chừng (thiết kế mục 5).
+        await using (AsyncServiceScope unlockScope = scopes.CreateAsyncScope())
+        {
+            AppDbContext unlockDb = unlockScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await unlockDb.Database.ExecuteSqlAsync($"""
+                UPDATE assistant.conversations
+                   SET busy_until = NULL
+                 WHERE busy_until IS NOT NULL AND busy_until < {now}
+                """, ct);
+        }
+
         int total = 0;
         while (true)
         {
