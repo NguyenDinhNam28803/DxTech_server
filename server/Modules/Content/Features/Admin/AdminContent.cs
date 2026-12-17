@@ -82,7 +82,15 @@ public sealed class AdminContentHandler
         }
 
         _db.Add(topic);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            return Error.Conflict("content.slug_taken", "Đã có chủ đề cùng cấp dùng slug này.");
+        }
+
         return View(topic);
     }
 
@@ -100,6 +108,12 @@ public sealed class AdminContentHandler
         }
 
         var errors = new Dictionary<string, string[]>();
+        if (input.ParentId != topic.ParentId
+            && await _db.Set<Topic>().AnyAsync(t => t.PostType == topic.PostType && t.ParentId == input.ParentId && t.Slug == topic.Slug && t.Id != topic.Id, ct))
+        {
+            errors["parentId"] = ["Chủ đề cha này đã có chủ đề con cùng slug."];
+        }
+
         await ApplyTopicAsync(topic, input, errors, ct);
         if (errors.Count > 0)
         {
@@ -113,6 +127,10 @@ public sealed class AdminContentHandler
         catch (DbUpdateConcurrencyException)
         {
             return TopicConflict();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            return Error.Conflict("content.slug_taken", "Đã có chủ đề cùng cấp dùng slug này.");
         }
 
         return View(topic);

@@ -104,14 +104,31 @@ public sealed class AdminContentController(AdminPostsHandler posts, AdminContent
     public async Task<IActionResult> CreateTopic([FromBody] TopicInput input, CancellationToken ct)
     {
         Result<AdminTopicView> r = await content.CreateTopicAsync(input, ct);
-        return r.IsSuccess ? Created($"/api/admin/content/topics/{r.Value.Id}", r.Value) : this.ToProblem(r.Error);
+        if (r.IsFailure)
+        {
+            return this.ToProblem(r.Error);
+        }
+
+        Response.Headers.ETag = AdminPostsHandler.ETag(r.Value.Version);
+        return Created($"/api/admin/content/topics/{r.Value.Id}", r.Value);
     }
 
     [HttpPut("topics/{id:guid}")]
     public async Task<IActionResult> UpdateTopic(Guid id, [FromBody] TopicInput input, CancellationToken ct)
-        => AdminPostsHandler.TryParseETag(Request.Headers.IfMatch.ToString(), out uint v)
-            ? this.ToActionResult(await content.UpdateTopicAsync(id, v, input, ct))
-            : IfMatchRequired();
+    {
+        if (!AdminPostsHandler.TryParseETag(Request.Headers.IfMatch.ToString(), out uint v))
+        {
+            return IfMatchRequired();
+        }
+
+        Result<AdminTopicView> r = await content.UpdateTopicAsync(id, v, input, ct);
+        if (r.IsSuccess)
+        {
+            Response.Headers.ETag = AdminPostsHandler.ETag(r.Value.Version);
+        }
+
+        return this.ToActionResult(r);
+    }
 
     [HttpDelete("topics/{id:guid}")]
     public async Task<IActionResult> DeleteTopic(Guid id, CancellationToken ct)
