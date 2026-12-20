@@ -32,30 +32,42 @@ Mọi module dùng cùng `AppDbContext` và transaction PostgreSQL. Vì vậy kh
 flowchart LR
     Identity["Identity"] --> Audit["Audit"]
     Catalog["Catalog"] --> Inventory["Inventory: stock query"]
-    Sales["Sales"] --> Catalog["Catalog: price / variant"]
-    Sales["Sales"] --> Identity["Identity: profile / directory"]
-    Sales["Sales"] --> Inventory["Inventory: reserve / release / deliver"]
-    Sales["Sales"] --> Payments["Payments: payment instructions / ledger"]
-    Payments["Payments"] --> Sales["Sales: apply payment"]
+    Catalog --> Sales["Sales: order activity"]
+    Catalog --> Audit
+    Inventory --> Catalog
+    Inventory --> Audit
+    Sales --> Catalog
+    Sales --> Identity["Identity: profile / directory"]
+    Sales --> Inventory["Inventory: reserve / release / deliver"]
+    Sales --> Payments["Payments: payment instructions / ledger"]
+    Sales --> Audit
+    Payments --> Sales["Sales: apply payment"]
+    Payments --> Audit
     Content["Content"] --> Identity["Identity: content policy / seed author"]
-    Content["Content"] --> Catalog["Catalog: sitemap products"]
+    Content --> Catalog["Catalog: sitemap products"]
+    Assistant["Assistant (AI)"] --> Catalog["Catalog: search / variant pricing"]
+    Assistant --> Inventory
+    Assistant --> Sales["Sales: my recent orders"]
 ```
 
-Mũi tên là chiều sử dụng contract ở runtime. Một số contract được đăng ký nhưng không xuất hiện trong mọi luồng, ví dụ Catalog cung cấp `IProductSitemap` cho sitemap content. Không dùng entity nội bộ của module khác làm DTO.
+Mũi tên là chiều sử dụng contract ở runtime. Không dùng entity nội bộ của module khác làm DTO.
 
 | Contract | Chủ sở hữu | Consumer | Dữ liệu/ý nghĩa |
 |---|---|---|---|
-| `IVariantPricing` | Catalog | Sales | Snapshot SKU/tên/giá/loại giao hàng của các gói đang bán. |
+| `ICatalogSearch` | Catalog | Assistant | Tìm kiếm sản phẩm đang bán, chi tiết gói, so sánh gói và tóm tắt danh mục không kèm giá cho system prompt. |
+| `IVariantPricing` | Catalog | Sales, Assistant | Snapshot SKU/tên/giá/loại giao hàng của các gói đang bán. |
 | `IVariantDirectory` | Catalog | Inventory | Tra SKU và liệt kê gói để nhập/quản lý key. |
-| `IStockQuery` | Inventory | Catalog, Sales | Số key còn dùng được; số lượng trả ra có thể bị cap để không lộ tồn thật. |
+| `IProductSitemap` | Catalog | Content | Các URL sản phẩm để ghép vào sitemap website. |
+| `IStockQuery` | Inventory | Catalog, Sales, Assistant | Số key còn dùng được; số lượng trả ra có trần `cap` để không lộ tồn thật. |
 | `IKeyReservation` | Inventory | Sales | Giữ, trả, giao, thu hồi key theo dòng đơn. |
 | `IUserProfiles` | Identity | Sales, Content seeder | Profile tối thiểu cho snapshot đơn; admin active sớm nhất làm tác giả seed content. |
 | `IUserDirectory` | Identity | Sales admin, Audit | Danh bạ/đếm customer/tên actor; không trả hash hoặc token. |
 | `IPaymentInstructions` | Payments | Sales | Sinh hướng dẫn chuyển khoản/VietQR từ cấu hình ngân hàng. |
-| `IOrderPayments` | Sales | Payments | Áp khoản tiền đã xác thực vào quy tắc trạng thái đơn. |
 | `IPaymentLedger` | Payments | Sales admin | Đọc khoản tiền phục vụ chi tiết/đối soát đơn. |
-| `IAdminAudit` | Audit | hiện tại Identity | Thêm dòng audit vào `AppDbContext` của use case hiện hành; không tự lưu độc lập. |
-| `IProductSitemap` | Catalog | Content | Các URL sản phẩm để ghép vào sitemap website. |
+| `IOrderPayments` | Sales | Payments | Áp khoản tiền đã xác thực vào quy tắc trạng thái đơn. |
+| `IOrderLookup` | Sales | Assistant | Đơn hàng gần đây của chính user đang đăng nhập (không email, không license key). |
+| `IOrderActivity` | Sales | Catalog admin | Kiểm tra sản phẩm/gói còn đơn chờ thanh toán trước khi xoá mềm. |
+| `IAdminAudit` | Audit | Identity, Catalog, Inventory, Sales, Payments | Thêm dòng audit vào `AppDbContext` của use case hiện hành; commit/rollback chung transaction. |
 
 ## 3. Identity — tài khoản, phiên và quyền
 
@@ -114,11 +126,11 @@ flowchart LR
 - Product listing lọc category descendants, platform, loại license, giá và full-text search tiếng Việt không dấu; giá/tên hiển thị trên thẻ lấy nhất quán từ gói đang bán rẻ nhất.
 - Chi tiết ghép breadcrumb và các variant active. `IStockQuery` chỉ xác định gói license còn ít nhất một key; account/manual không phụ thuộc kho license.
 - Sản phẩm ẩn hoặc xoá được trả như không tồn tại (404), không làm lộ trạng thái.
-- `CatalogModule` đăng ký `IVariantPricing`, `IVariantDirectory`, `IProductSitemap` cho consumer khác.
+- `CatalogModule` đăng ký `ICatalogSearch`, `IVariantPricing`, `IVariantDirectory`, `IProductSitemap` cho consumer khác.
 - `--seed-demo [--dry-run]` nạp danh mục/sản phẩm demo theo slug, không chạy tự động khi API khởi động.
-- **Hiện trạng:** controller admin CRUD catalog chưa có trong server; không dựa vào giao diện hoặc action code chưa được nối với endpoint.
+- **Quản trị Catalog (PR-24):** `AdminCatalogController` (`/api/admin/catalog/*`, policy `admin`) cung cấp CRUD sản phẩm và gói bán, bật/tắt hiển thị, đặt gói mặc định, kiểm tra concurrency bằng `xmin`, yêu cầu xác nhận `confirmLargeChange` khi đổi giá > 50%, chặn xoá mềm khi còn key trong kho hoặc đơn chờ (`IOrderActivity`) và ghi `IAdminAudit` (gồm lịch sử đổi giá `variant.price_change`).
 
-**File chính:** [CatalogModule.cs](../server/Modules/Catalog/CatalogModule.cs), [ProductsController.cs](../server/Modules/Catalog/Api/ProductsController.cs), [CategoriesController.cs](../server/Modules/Catalog/Api/CategoriesController.cs), [ListProducts.cs](../server/Modules/Catalog/Features/Products/ListProducts.cs), [GetProductBySlug.cs](../server/Modules/Catalog/Features/Products/GetProductBySlug.cs), [VariantPricing.cs](../server/Modules/Catalog/Features/Products/VariantPricing.cs).
+**File chính:** [CatalogModule.cs](../server/Modules/Catalog/CatalogModule.cs), [ProductsController.cs](../server/Modules/Catalog/Api/ProductsController.cs), [CategoriesController.cs](../server/Modules/Catalog/Api/CategoriesController.cs), [AdminCatalogController.cs](../server/Modules/Catalog/Api/AdminCatalogController.cs), [CatalogSearch.cs](../server/Modules/Catalog/Features/Products/CatalogSearch.cs), [ListProducts.cs](../server/Modules/Catalog/Features/Products/ListProducts.cs), [GetProductBySlug.cs](../server/Modules/Catalog/Features/Products/GetProductBySlug.cs), [VariantPricing.cs](../server/Modules/Catalog/Features/Products/VariantPricing.cs).
 
 ## 5. Inventory — kho license key
 
@@ -282,11 +294,48 @@ sequenceDiagram
     Admin->>DB: GET /api/admin/audit
 ```
 
-Admin audit API lọc loại đối tượng, ID, actor và action; phân trang; tên actor được tra qua `IUserDirectory`. IP không được trả trong API list. Hiện tại luồng ghi audit được nối cho khóa/mở khóa user; các giá trị action khác trong contract là danh sách cho phép, không phải bằng chứng rằng các module CRUD tương ứng đã triển khai.
+Admin audit API lọc loại đối tượng, ID, actor và action; phân trang; tên actor được tra qua `IUserDirectory`. IP không được trả trong API list. Luồng ghi audit đã được nối cho Identity (khóa/mở khóa user), Catalog (tạo/sửa/xoá sản phẩm, đổi giá gói), Inventory (nhập lô key), Sales (fulfill/cancel/refund đơn) và Payments (xử lý khoản lệch).
 
 **File chính:** [AuditModule.cs](../server/Modules/Audit/AuditModule.cs), [AdminAudit.cs](../server/Modules/Audit/Features/AdminAudit.cs), [AdminAuditQuery.cs](../server/Modules/Audit/Features/AdminAuditQuery.cs), [IAdminAudit.cs](../server/Modules/Audit/Contracts/IAdminAudit.cs), [AdminAuditController.cs](../server/Modules/Audit/Api/AdminAuditController.cs).
 
-## 10. Job nền và one-shot command
+## 10. Assistant — trợ lý AI tư vấn sản phẩm (ADR-016)
+
+**Schema:** `assistant` (`conversations`, `messages`, `tool_calls`, `feedback`, `usage_daily`). Mặc định `Assistant:Enabled = false` (mọi route chat trả 404).
+
+```mermaid
+sequenceDiagram
+    participant W as AssistantWidget (Vue)
+    participant API as AssistantController
+    participant CS as ChatService
+    participant LLM as AnthropicLlmClient (Messages API)
+    participant Tools as 6 Read-Only Tools (Contracts)
+    participant DB as assistant schema
+    W->>API: POST /api/assistant/chat (Bearer JWT)
+    API->>CS: Rate limit (10/m, 60/h) + PrepareAsync
+    CS->>DB: Kiểm DailyBudgetUsd + PromptVersion + TurnCount + UPDATE busy_until
+    CS->>DB: INSERT user message (json array)
+    CS-->>W: SSE meta (conversationId, messageId)
+    loop Tối đa 5 vòng tool
+        CS->>LLM: StreamAsync (tools -> system + cache_control -> raw history)
+        LLM-->>W: SSE delta / status
+        opt stop_reason == tool_use
+            CS->>Tools: Task.WhenAll (scope riêng + timeout 5s)
+            Tools-->>CS: Kết quả DB + ProductCards
+            CS->>DB: Transaction: INSERT assistant msg + tool_results + tool_calls
+            CS-->>W: SSE card (giá từ DB) / handoff
+        end
+    end
+    CS->>DB: INSERT final message + nhả busy_until + UPSERT usage_daily
+    CS-->>W: SSE done
+```
+
+- `AnthropicLlmClient` gọi trực tiếp Messages API qua `HttpClient` + SSE parser, giữ nguyên mảng content blocks (kể cả `thinking` + `signature`) trong cột kiểu `json` (không dùng `jsonb`) và quyền DB append-only trên `messages`, `tool_calls` để bảo toàn **Preserved Thinking**.
+- 6 tool chỉ đọc qua Contracts: `search_products`, `get_product`, `compare_variants` (`ICatalogSearch`), `check_stock` (`IVariantPricing` + `IStockQuery`), `get_my_orders` (`IOrderLookup` với `userId` lấy từ JWT), và `handoff_to_human` (phát sự kiện SSE để client mở form `content.leads`).
+- Giá trên thẻ `card` do server tự dựng từ kết quả DB, không lấy từ chữ model viết; `EvalGrader` chấm offline tính trung thực giá (`G1 price_grounded`) và rò rỉ dữ liệu (`G2–G8`).
+
+**File chính:** [AssistantModule.cs](../server/Modules/Assistant/AssistantModule.cs), [AssistantController.cs](../server/Modules/Assistant/Api/AssistantController.cs), [AdminAssistantController.cs](../server/Modules/Assistant/Api/AdminAssistantController.cs), [ChatService.cs](../server/Modules/Assistant/Features/Chat/ChatService.cs), [AnthropicLlmClient.cs](../server/Modules/Assistant/Llm/AnthropicLlmClient.cs), [CatalogTools.cs](../server/Modules/Assistant/Features/Tools/CatalogTools.cs), [OrderTools.cs](../server/Modules/Assistant/Features/Tools/OrderTools.cs), [EvalGrader.cs](../server/Modules/Assistant/Evaluation/EvalGrader.cs).
+
+## 11. Job nền và one-shot command
 
 | Tác vụ | Nhịp chạy | Dữ liệu thay đổi |
 |---|---|---|
@@ -294,10 +343,11 @@ Admin audit API lọc loại đối tượng, ID, actor và action; phân trang;
 | `WebhookMaintenance` (Payments) | Retry mỗi phút; cleanup khoảng mỗi ngày | Xử lý lại event hợp lệ chưa xong; dọn event cũ không còn payment. |
 | `RefreshTokenCleanup` (Identity) | Hàng ngày, sau lần delay ban đầu | Xóa refresh token hết hạn hoặc thu hồi quá 30 ngày theo lô. |
 | `ContentMaintenance` (Content) | Hàng ngày, sau lần delay ban đầu | Giữ 50 revision/bài; ẩn danh hóa lead quá 24 tháng. |
+| `AssistantRetention` (Assistant) | Hàng ngày, sau 15 phút khởi động | Nhả khóa `busy_until` treo quá hạn; xóa hội thoại quá 90 ngày theo lô 500 (`CASCADE`). |
 
 Các command `--seed-demo`, `--seed-content`, `--create-admin`, `--set-role`, `--import-keys` được xử lý trong `Program.cs` trước khi map HTTP routes; command kết thúc process sau khi chạy.
 
-## 11. Đọc code theo một luồng
+## 12. Đọc code theo một luồng
 
 Để thay đổi nghiệp vụ, lần theo thứ tự:
 
