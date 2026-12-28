@@ -2,16 +2,18 @@ using Microsoft.Extensions.Options;
 using server.Infrastructure.Persistence;
 using server.Modules.Content.Features;
 using server.Modules.Content.Features.Admin;
+using server.Modules.Content.Features.Ai;
 using server.Modules.Content.Features.Public;
 using server.Modules.Content.Jobs;
 using server.Modules.Content.Seeding;
+using server.Modules.Identity.Contracts;
 
 namespace server.Modules.Content;
 
 /// <summary>
-/// Module Content (ADR-015): tin tức, giải pháp, đào tạo, tài nguyên, thuật ngữ, trang tĩnh; ảnh; lịch khai giảng; lead —
-/// schema PostgreSQL <c>content</c>. Bố cục giống Catalog. CT-1: bảng + <c>--seed-content</c>; CT-2: API công khai;
-/// CT-3: API quản trị + media. Thiết kế: <c>docs/design/ct-content-module.md</c>.
+/// Module Content (ADR-015): tin tức, giải pháp, đào tạo, tài nguyên, thuật ngữ, trang tĩnh; ảnh (tự nén ≤ 2 MB); lịch khai giảng; lead;
+/// tiêu chuẩn biên tập &amp; tự động lên bài AI Gemini + API tích hợp ngoài vào hàng chờ kiểm duyệt (<c>pending_review</c>) —
+/// schema PostgreSQL <c>content</c>.
 /// </summary>
 public static class ContentModule
 {
@@ -21,6 +23,18 @@ public static class ContentModule
     {
         services.AddOptions<ContentOptions>()
             .Bind(configuration.GetSection(ContentOptions.SectionName))
+            .PostConfigure(opts =>
+            {
+                if (string.IsNullOrWhiteSpace(opts.Ai.ApiKey))
+                {
+                    opts.Ai.ApiKey = configuration["GEMINI_API_KEY"] ?? "";
+                }
+
+                if (string.IsNullOrWhiteSpace(opts.Ai.IngestApiKey))
+                {
+                    opts.Ai.IngestApiKey = configuration["CONTENT_AI_INGEST_KEY"] ?? "";
+                }
+            })
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -36,10 +50,36 @@ public static class ContentModule
         services.AddScoped(sp => new AdminContentHandler(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<TimeProvider>()));
         services.AddScoped(sp => new AdminMediaHandler(
             sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IOptions<ContentOptions>>()));
+        services.AddScoped(sp => new AdminAiContentHandler(
+            sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IOptions<ContentOptions>>()));
+        services.AddScoped(sp => new AiContentIngestHandler(
+            sp.GetRequiredService<AppDbContext>(),
+            sp.GetRequiredService<AdminPostsHandler>(),
+            sp.GetRequiredService<AdminMediaHandler>(),
+            sp.GetRequiredService<IUserProfiles>(),
+            sp.GetRequiredService<IOptions<ContentOptions>>()));
+
+        services.AddHttpClient("ContentGemini", (sp, client) =>
+        {
+            ContentOptions opts = sp.GetRequiredService<IOptions<ContentOptions>>().Value;
+            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(opts.Ai.RequestTimeoutSeconds, 15, 300));
+        });
+        services.AddScoped(sp => new GeminiContentGenerator(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient("ContentGemini"),
+            sp.GetRequiredService<AppDbContext>(),
+            sp.GetRequiredService<AdminPostsHandler>(),
+            sp.GetRequiredService<AdminAiContentHandler>(),
+            sp.GetRequiredService<IUserProfiles>(),
+            sp.GetRequiredService<IOptions<ContentOptions>>(),
+            sp.GetRequiredService<ILogger<GeminiContentGenerator>>()));
+
         services.AddScoped<ContentSeeder>();
 
         services.AddSingleton<ContentMaintenance>();
         services.AddHostedService(sp => sp.GetRequiredService<ContentMaintenance>());
+
+        services.AddSingleton<AiDailyContentScheduler>();
+        services.AddHostedService(sp => sp.GetRequiredService<AiDailyContentScheduler>());
         return services;
     }
 

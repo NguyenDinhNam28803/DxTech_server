@@ -18,6 +18,7 @@ internal sealed class Post : IAuditable, ISoftDeletable
     public const int LabelMaxLength = 40;
     public const int SeoTitleMaxLength = 70;
     public const int SeoDescriptionMaxLength = 160;
+    public const int TargetKeywordMaxLength = 150;
     public const int MaxKeyPoints = 10;
     public const int KeyPointMaxLength = 200;
 
@@ -70,6 +71,15 @@ internal sealed class Post : IAuditable, ISoftDeletable
     public string? CoverImageAlt { get; set; }
 
     public PostStatus Status { get; set; } = PostStatus.Draft;
+
+    public PostSource Source { get; set; } = PostSource.Manual;
+
+    public string? TargetKeyword { get; set; }
+
+    public short? QualityScore { get; set; }
+
+    /// <summary>Báo cáo chấm điểm tiêu chuẩn số chữ &amp; SEO lúc AI tạo hoặc khi biên tập viên lưu (cột <c>jsonb</c>).</summary>
+    public string? QualityReport { get; set; }
 
     public DateTimeOffset? PublishedAt { get; set; }
 

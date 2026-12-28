@@ -12,14 +12,32 @@ internal enum PostType
 }
 
 /// <summary>
-/// draft | published | archived. Bài hiển thị công khai khi <c>status = 'published' AND published_at &lt;= now()</c>
-/// ⇒ <c>published_at</c> ở tương lai là hẹn giờ, không cần job.
+/// draft | pending_review | published | archived. Bài hiển thị công khai khi <c>status = 'published' AND published_at &lt;= now()</c>
+/// ⇒ bài do AI tạo (<c>pending_review</c>) luôn nằm trong hàng chờ kiểm duyệt, không bao giờ tự lộ ra trang công khai.
 /// </summary>
 internal enum PostStatus
 {
     Draft,
+    PendingReview,
     Published,
     Archived,
+}
+
+/// <summary>Nguồn khởi tạo bài viết: manual (biên tập viên) | ai_daily (Gemini lịch hằng ngày) | ai_api (API tích hợp ngoài).</summary>
+internal enum PostSource
+{
+    Manual,
+    AiDaily,
+    AiApi,
+}
+
+/// <summary>Trạng thái chủ đề/từ khoá trong hàng đợi AI hằng ngày: queued | generating | completed | failed.</summary>
+internal enum AiTopicStatus
+{
+    Queued,
+    Generating,
+    Completed,
+    Failed,
 }
 
 /// <summary>Hình thức khoá học: online | offline | hybrid.</summary>

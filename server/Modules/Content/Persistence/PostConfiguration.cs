@@ -18,10 +18,14 @@ internal sealed class PostConfiguration : IEntityTypeConfiguration<Post>
         {
             table.HasCheckConstraint("ck_posts_post_type", SnakeCaseEnumConverter<PostType>.CheckSql("post_type"));
             table.HasCheckConstraint("ck_posts_status", SnakeCaseEnumConverter<PostStatus>.CheckSql("status"));
+            table.HasCheckConstraint("ck_posts_source", SnakeCaseEnumConverter<PostSource>.CheckSql("source"));
             table.HasCheckConstraint("ck_posts_slug", ContentSql.SlugCheck("slug"));
             table.HasCheckConstraint("ck_posts_title", ContentSql.LengthCheck("title", Post.TitleMaxLength));
             table.HasCheckConstraint("ck_posts_excerpt", ContentSql.OptionalLength("excerpt", Post.ExcerptMaxLength));
             table.HasCheckConstraint("ck_posts_label", ContentSql.OptionalLength("label", Post.LabelMaxLength));
+            table.HasCheckConstraint("ck_posts_target_keyword", ContentSql.OptionalLength("target_keyword", Post.TargetKeywordMaxLength));
+            table.HasCheckConstraint("ck_posts_quality_score", "quality_score IS NULL OR quality_score BETWEEN 0 AND 100");
+            table.HasCheckConstraint("ck_posts_quality_report", "quality_report IS NULL OR jsonb_typeof(quality_report) = 'object'");
             table.HasCheckConstraint("ck_posts_seo", ContentSql.All(
                 ContentSql.OptionalLength("seo_title", Post.SeoTitleMaxLength),
                 ContentSql.OptionalLength("seo_description", Post.SeoDescriptionMaxLength)));
@@ -40,6 +44,9 @@ internal sealed class PostConfiguration : IEntityTypeConfiguration<Post>
         builder.Property(p => p.PostType).HasConversion(new SnakeCaseEnumConverter<PostType>());
         builder.Property(p => p.Status).HasConversion(new SnakeCaseEnumConverter<PostStatus>())
             .HasDefaultValue(PostStatus.Draft).HasSentinel(PostStatus.Draft);
+        builder.Property(p => p.Source).HasConversion(new SnakeCaseEnumConverter<PostSource>())
+            .HasDefaultValue(PostSource.Manual).HasSentinel(PostSource.Manual);
+        builder.Property(p => p.QualityReport).HasColumnType("jsonb");
         builder.Property(p => p.Blocks).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
         builder.Property(p => p.KeyPoints)
             .HasColumnType("jsonb")
@@ -70,10 +77,14 @@ internal sealed class PostConfiguration : IEntityTypeConfiguration<Post>
             .HasDatabaseName("ix_posts_public_list");
         builder.HasIndex(p => new { p.TopicId, p.SortOrder });
         builder.HasIndex(p => new { p.ParentId, p.SortOrder });
-        // Danh sách quản trị: sửa gần nhất trước.
+        // Danh sách quản trị & hàng chờ duyệt AI: sửa gần nhất trước.
         builder.HasIndex(p => new { p.PostType, p.UpdatedAt })
             .IsDescending(false, true)
             .HasDatabaseName("ix_posts_admin_list");
+        builder.HasIndex(p => new { p.Status, p.UpdatedAt })
+            .IsDescending(false, true)
+            .HasFilter(ContentSql.NotDeleted)
+            .HasDatabaseName("ix_posts_status_updated_at");
         builder.HasIndex(p => p.CoverMediaId);
         builder.HasIndex(p => p.AuthorId);
         builder.HasIndex(p => p.UpdatedBy);

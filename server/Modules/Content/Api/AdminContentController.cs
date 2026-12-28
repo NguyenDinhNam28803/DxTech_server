@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using server.Infrastructure.Http;
 using server.Modules.Content.Features.Admin;
+using server.Modules.Content.Features.Ai;
 using server.Modules.Identity.Contracts;
 using server.Shared.Results;
 
@@ -15,18 +16,23 @@ namespace server.Modules.Content.Api;
 [ApiController]
 [Authorize(Policy = Policies.Content)]
 [Route("api/admin/content")]
-public sealed class AdminContentController(AdminPostsHandler posts, AdminContentHandler content, AdminMediaHandler media) : ControllerBase
+public sealed class AdminContentController(
+    AdminPostsHandler posts,
+    AdminContentHandler content,
+    AdminMediaHandler media,
+    AdminAiContentHandler aiAdmin,
+    GeminiContentGenerator gemini) : ControllerBase
 {
     private Guid UserId => CurrentUser.IdOf(User) ?? throw new InvalidOperationException("Policy content bảo đảm có người dùng.");
 
     // ---------- Bài ----------
 
-    /// <summary>Số liệu tổng quan cho trang biên tập: nháp, hẹn giờ, đang hiện, lưu trữ, lead mới.</summary>
+    /// <summary>Số liệu tổng quan cho trang biên tập: nháp, chờ duyệt AI, hẹn giờ, đang hiện, lưu trữ, lead mới.</summary>
     [HttpGet("summary")]
     [ProducesResponseType(typeof(AdminContentSummary), StatusCodes.Status200OK)]
     public async Task<IActionResult> Summary(CancellationToken ct) => Ok(await posts.SummaryAsync(ct));
 
-    /// <summary>Danh sách bài. <c>status</c>: draft · published (gồm hẹn giờ) · scheduled · live · archived.</summary>
+    /// <summary>Danh sách bài. <c>status</c>: draft · pending_review · published (gồm hẹn giờ) · scheduled · live · archived.</summary>
     [HttpGet("posts")]
     [ProducesResponseType(typeof(AdminPostPage), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListPosts([FromQuery] AdminListPostsQuery query, CancellationToken ct)
@@ -62,6 +68,18 @@ public sealed class AdminContentController(AdminPostsHandler posts, AdminContent
     public Task<IActionResult> Publish(Guid id, [FromBody] PublishCommand? command, CancellationToken ct)
         => Versioned(v => posts.PublishAsync(id, v, command ?? new PublishCommand(null), UserId, ct));
 
+    [HttpPost("posts/{id:guid}/approve")]
+    public Task<IActionResult> Approve(Guid id, [FromBody] PublishCommand? command, CancellationToken ct)
+        => Versioned(v => posts.ApproveAsync(id, v, command ?? new PublishCommand(null), UserId, ct));
+
+    [HttpPost("posts/{id:guid}/reject")]
+    public Task<IActionResult> Reject(Guid id, [FromBody] RejectPostCommand? command, CancellationToken ct)
+        => Versioned(v => posts.RejectAsync(id, v, command ?? new RejectPostCommand(), UserId, ct));
+
+    [HttpPost("posts/{id:guid}/submit-review")]
+    public Task<IActionResult> SubmitReview(Guid id, CancellationToken ct)
+        => Versioned(v => posts.SubmitReviewAsync(id, v, UserId, ct));
+
     [HttpPost("posts/{id:guid}/unpublish")]
     public Task<IActionResult> Unpublish(Guid id, CancellationToken ct)
         => Versioned(v => posts.UnpublishAsync(id, v, archive: false, UserId, ct));
@@ -93,6 +111,57 @@ public sealed class AdminContentController(AdminPostsHandler posts, AdminContent
 
         Result r = await posts.DeleteAsync(id, v, UserId, ct);
         return r.IsSuccess ? NoContent() : this.ToProblem(r.Error);
+    }
+
+    // ---------- Tiêu chuẩn số chữ / SEO & Tự động viết bài Gemini ----------
+
+    [HttpGet("standards")]
+    [ProducesResponseType(typeof(EditorialStandardsView), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStandards(CancellationToken ct) => Ok(await aiAdmin.GetStandardsAsync(ct));
+
+    [HttpPut("standards")]
+    [ProducesResponseType(typeof(EditorialStandardsView), StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateStandards([FromBody] EditorialStandardsInput input, CancellationToken ct)
+        => this.ToActionResult(await aiAdmin.UpdateStandardsAsync(input, UserId, ct));
+
+    [HttpGet("ai-topics")]
+    [ProducesResponseType(typeof(IReadOnlyList<AiTopicView>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListAiTopics([FromQuery] string? status, [FromQuery] int limit = 100, CancellationToken ct = default)
+        => this.ToActionResult(await aiAdmin.ListTopicsAsync(status, limit, ct));
+
+    [HttpPost("ai-topics")]
+    [ProducesResponseType(typeof(IReadOnlyList<AiTopicView>), StatusCodes.Status201Created)]
+    public async Task<IActionResult> AddAiTopics([FromBody] AddAiTopicsCommand command, CancellationToken ct)
+    {
+        Result<IReadOnlyList<AiTopicView>> r = await aiAdmin.AddTopicsAsync(command, ct);
+        return r.IsSuccess ? StatusCode(StatusCodes.Status201Created, r.Value) : this.ToProblem(r.Error);
+    }
+
+    [HttpPost("ai-topics/{id:guid}/retry")]
+    [ProducesResponseType(typeof(AiTopicView), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RetryAiTopic(Guid id, CancellationToken ct)
+        => this.ToActionResult(await aiAdmin.RetryTopicAsync(id, ct));
+
+    [HttpDelete("ai-topics/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteAiTopic(Guid id, CancellationToken ct)
+    {
+        Result r = await aiAdmin.DeleteTopicAsync(id, ct);
+        return r.IsSuccess ? NoContent() : this.ToProblem(r.Error);
+    }
+
+    [HttpPost("ai/generate-now")]
+    [ProducesResponseType(typeof(GeneratedAiPostResult), StatusCodes.Status201Created)]
+    public async Task<IActionResult> GenerateAiNow([FromBody] GenerateAiPostCommand? command, CancellationToken ct)
+    {
+        Result<GeneratedAiPostResult> r = await gemini.GenerateAsync(command ?? new GenerateAiPostCommand(), UserId, ct);
+        if (r.IsFailure)
+        {
+            return this.ToProblem(r.Error);
+        }
+
+        Response.Headers.ETag = AdminPostsHandler.ETag(r.Value.Post.Version);
+        return Created($"/api/admin/content/posts/{r.Value.Post.Id}", r.Value);
     }
 
     // ---------- Chủ đề ----------
@@ -165,10 +234,10 @@ public sealed class AdminContentController(AdminPostsHandler posts, AdminContent
 
     // ---------- Ảnh ----------
 
-    /// <summary>Tải ảnh (multipart: <c>file</c>, <c>alt</c> tuỳ chọn). 201 ảnh mới · 200 ảnh đã có (trùng nội dung) · 400 sai loại/quá lớn.</summary>
+    /// <summary>Tải ảnh (multipart: <c>file</c>, <c>alt</c> tuỳ chọn). Tự nén ảnh &gt; 2 MB xuống WebP ≤ 2 MB. 201 ảnh mới · 200 ảnh đã có · 400 sai loại/quá lớn.</summary>
     [HttpPost("media")]
-    [RequestSizeLimit(6 * 1024 * 1024)]
-    [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
+    [RequestSizeLimit(22 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 22 * 1024 * 1024)]
     [ProducesResponseType(typeof(MediaView), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(MediaView), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

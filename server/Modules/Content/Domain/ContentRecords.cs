@@ -63,7 +63,15 @@ internal sealed class SlugRedirect
 /// <summary>Metadata ảnh tải lên (file nằm trên đĩa VPS, ADR-015 §5). Xoá mềm; <c>sha256</c> UNIQUE chống tải trùng.</summary>
 internal sealed class MediaFile : ISoftDeletable
 {
+    /// <summary>Trần an toàn ở ràng buộc DB (<c>ck_media_bytes</c>) — giữ tương thích dữ liệu cũ trước khi bật nén 2 MB.</summary>
     public const long MaxBytes = 5 * 1024 * 1024;
+
+    /// <summary>Chuẩn dung lượng lưu trữ tối đa cho mọi ảnh mới tải lên (2 MB) — vượt ngưỡng này server tự nén sang WebP ≤ 2 MB.</summary>
+    public const long TargetMaxStoredBytes = 2 * 1024 * 1024;
+
+    /// <summary>Dung lượng ảnh thô tối đa chấp nhận ở đầu vào API trước khi server tự giải mã &amp; nén xuống ≤ 2 MB.</summary>
+    public const long MaxUploadInputBytes = 20 * 1024 * 1024;
+
     public const int MaxDimension = 6000;
     public static readonly string[] ContentTypes = ["image/jpeg", "image/png", "image/webp"];
 

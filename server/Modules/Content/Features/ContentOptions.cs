@@ -23,6 +23,8 @@ public sealed class ContentOptions
     public string MediaRoot { get; set; } = "/var/lib/dxtechs/media";
 
     public LeadOptions Leads { get; set; } = new();
+
+    public ContentAiOptions Ai { get; set; } = new();
 }
 
 public sealed class LeadOptions
@@ -37,4 +39,28 @@ public sealed class LeadOptions
     /// <summary>Gửi sớm hơn số giây này sau khi mở form ⇒ coi là bot (lọc rẻ, không thay rate limit).</summary>
     [Range(0, 60)]
     public int MinFillSeconds { get; set; } = 3;
+}
+
+/// <summary>
+/// Cấu hình AI tự động lên bài (Google Gemini API) và khoá xác thực API tích hợp ngoài (<c>X-Content-Api-Key</c>).
+/// Tự động fallback sang biến môi trường <c>GEMINI_API_KEY</c> và <c>CONTENT_AI_INGEST_KEY</c>.
+/// </summary>
+public sealed class ContentAiOptions
+{
+    /// <summary>Google Gemini API Key (<c>Content:Ai:ApiKey</c> hoặc biến môi trường <c>GEMINI_API_KEY</c>).</summary>
+    public string ApiKey { get; set; } = "";
+
+    /// <summary>Base URL của Gemini Generative Language API.</summary>
+    [Required, Url]
+    public string ApiBaseUrl { get; set; } = "https://generativelanguage.googleapis.com/v1beta";
+
+    /// <summary>Model Gemini mặc định nếu cấu hình trong DB để trống.</summary>
+    [Required, MaxLength(80)]
+    public string DefaultModel { get; set; } = "gemini-2.5-flash";
+
+    /// <summary>Khoá bí mật cho API đẩy bài/ảnh từ bên ngoài (<c>X-Content-Api-Key</c> hoặc <c>CONTENT_AI_INGEST_KEY</c>).</summary>
+    public string IngestApiKey { get; set; } = "";
+
+    [Range(15, 300)]
+    public int RequestTimeoutSeconds { get; set; } = 120;
 }

@@ -192,6 +192,55 @@ public class ImageSanitizerTests
         Assert.False(Contains(img!.Bytes, "<script>"u8.ToArray())); // mọi thứ sau IEND bị bỏ
     }
 
+    [Fact]
+    public void Oversized_real_image_over_2mb_is_automatically_transcoded_and_compressed_to_webp_under_2mb()
+    {
+        // Sinh ảnh PNG nhiễu màu thực tế > 2.4 MB để kiểm chứng pipeline giải mã + nén tự động trên server.
+        using var bmp = new SkiaSharp.SKBitmap(1600, 1200, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Opaque);
+        var rng = new Random(42);
+        byte[] rawPixels = new byte[1600 * 1200 * 4];
+        rng.NextBytes(rawPixels);
+        System.Runtime.InteropServices.Marshal.Copy(rawPixels, 0, bmp.GetPixels(), rawPixels.Length);
+        using var skImg = SkiaSharp.SKImage.FromBitmap(bmp);
+        using var encodedPng = skImg.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        byte[] bigPng = encodedPng.ToArray();
+
+        Assert.True(bigPng.Length > MediaFile.TargetMaxStoredBytes, $"Expected > 2MB input, got {bigPng.Length}");
+
+        (SanitizedImage? compressed, string? error) = ImageCompressor.ProcessToLimit(bigPng, MediaFile.TargetMaxStoredBytes);
+
+        Assert.Null(error);
+        Assert.NotNull(compressed);
+        Assert.Equal("image/webp", compressed!.ContentType);
+        Assert.Equal("webp", compressed.Extension);
+        Assert.True(compressed.Bytes.Length <= MediaFile.TargetMaxStoredBytes, $"Compressed size {compressed.Bytes.Length} exceeds 2MB");
+        Assert.True(compressed.Width <= ImageCompressor.TargetLongEdge && compressed.Height <= ImageCompressor.TargetLongEdge);
+        Assert.True(compressed.RemovedBytes > 0);
+    }
+
+    [Fact]
+    public void High_resolution_image_over_6000px_is_downscaled_and_compressed_under_2mb()
+    {
+        using var bmp = new SkiaSharp.SKBitmap(6400, 1200, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Opaque);
+        using (var canvas = new SkiaSharp.SKCanvas(bmp))
+        {
+            canvas.Clear(new SkiaSharp.SKColor(15, 76, 129));
+        }
+
+        using var skImg = SkiaSharp.SKImage.FromBitmap(bmp);
+        using var encodedJpg = skImg.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+        byte[] wideJpg = encodedJpg.ToArray();
+
+        (SanitizedImage? processed, string? error) = ImageCompressor.ProcessToLimit(wideJpg, MediaFile.TargetMaxStoredBytes);
+
+        Assert.Null(error);
+        Assert.NotNull(processed);
+        Assert.Equal("image/webp", processed!.ContentType);
+        Assert.Equal(ImageCompressor.TargetLongEdge, processed.Width);
+        Assert.True(processed.Height < processed.Width);
+        Assert.True(processed.Bytes.Length <= MediaFile.TargetMaxStoredBytes);
+    }
+
     private static bool Contains(byte[] haystack, byte[] needle) => IndexOf(haystack, needle) >= 0;
 
     private static int IndexOf(byte[] haystack, byte[] needle) => haystack.AsSpan().IndexOf(needle);
