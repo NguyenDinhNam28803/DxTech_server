@@ -71,6 +71,7 @@ API chạy được với cấu hình dev hiện tại. Một số tích hợp c
 - **Đặt hàng:** chưa có tài khoản ngân hàng thì `POST /api/orders` trả `422 sales.ordering_unavailable`.
 - **Webhook SePay:** chưa có secret thì route trả 404.
 - **Lead Content:** `Content:Leads:ConsentVersion` để trống thì không nhận lead (422); không tự đặt giá trị giả để mở form thật.
+- **Trợ lý AI (Assistant):** `Assistant:Enabled` mặc định `false` (các route `/api/assistant/chat*` trả 404). Khi bật (`true`), ứng dụng kiểm tra fail-fast bắt buộc có `Assistant:Model`, `Assistant:ApiKey` (hoặc `ANTHROPIC_API_KEY`) và `Assistant:Pricing:<Model>`.
 - **Media upload trên Windows:** mặc định `MediaRoot` là đường dẫn container/Linux. Nếu test upload local, trỏ biến môi trường `Content__MediaRoot` tới một thư mục ghi được, ví dụ:
 
 ```powershell
@@ -158,6 +159,7 @@ Thứ tự đọc khuyến nghị:
 | Sales | `Modules/Sales/SalesModule.cs`, `Features/Cart`, `Features/Orders` | `tests/server.UnitTests/Phase3`, `tests/server.IntegrationTests/Phase3` |
 | Payments | `Modules/Payments/PaymentsModule.cs`, `Features/Sepay`, `Jobs/WebhookMaintenance.cs` | `tests/server.UnitTests/Phase3/SepayTests.cs`, `tests/server.IntegrationTests/Phase3/PaymentWebhookTests.cs` |
 | Content | `Modules/Content/ContentModule.cs`, `Domain/ContentBlocks.cs`, `Api/` | `tests/server.UnitTests/Content`, `tests/server.IntegrationTests/Content` |
+| Assistant | `Modules/Assistant/AssistantModule.cs`, `Features/Chat/ChatService.cs`, `Llm/AnthropicLlmClient.cs`, `Evaluation/EvalGrader.cs` | `tests/server.UnitTests/Assistant`, `tests/server.IntegrationTests/Assistant` |
 | Audit | `Modules/Audit/AuditModule.cs`, `Contracts/IAdminAudit.cs`, `Features/` | `tests/server.UnitTests/Phase4/AuditTests.cs`, `tests/server.IntegrationTests/Phase4/AdminUsersAuditApiTests.cs` |
 
 Mọi mapping đều được nạp trong cùng assembly qua `ApplyConfigurationsFromAssembly`. Schema và migrations tập trung ở `server/Infrastructure/Persistence/Migrations`; SQL review ở `docs/migrations`.

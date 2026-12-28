@@ -49,16 +49,20 @@ server/
 │   │   └── Persistence/          AppDbContext, convention, interceptor, migrations
 │   ├── Shared/                   kiểu dùng chung, không chứa nghiệp vụ module
 │   └── Modules/
-│       ├── Identity/
+│       ├── Assistant/
+│       ├── Audit/
 │       ├── Catalog/
-│       ├── Inventory/
-│       ├── Sales/
-│       ├── Payments/
 │       ├── Content/
-│       └── Audit/
+│       ├── Identity/
+│       ├── Inventory/
+│       ├── Payments/
+│       └── Sales/
 ├── tests/
 │   ├── server.UnitTests/
 │   └── server.IntegrationTests/
+├── tools/
+│   ├── assistant-eval/           bộ case, catalog và script ước tính chi phí eval AI
+│   └── content-export/           công cụ xuất dữ liệu nội dung tĩnh sang content-seed.json
 ├── docs/                         ADR, schema, migration SQL, thiết kế
 ├── deploy/
 │   ├── postgres/                 role và quyền DB production
@@ -82,17 +86,18 @@ Module thường có `Api/`, `Features/`, `Domain/`, `Persistence/`, `Contracts/
 
 | Module | Schema | Nhiệm vụ / điểm vào chính | Tích hợp liên module |
 | --- | --- | --- | --- |
-| **Identity** | `identity` | Đăng ký, đăng nhập, refresh/logout, hồ sơ, đổi mật khẩu, khóa/mở khóa user, policy và rate limit. | Cấp `IUserProfiles`, `IUserDirectory`, `Policies`; ghi Audit. |
-| **Catalog** | `catalog` | Danh mục, sản phẩm và gói bán; API đọc công khai, tìm kiếm, seed demo. | Cấp `IVariantPricing`, `IVariantDirectory`, sitemap; đọc tồn qua `IStockQuery`. |
-| **Inventory** | `inventory` | Nhập và quản lý license key đã mã hóa; số lượng tồn; giữ, trả, giao, thu hồi key. | Cấp `IStockQuery`, `IKeyReservation`; tra SKU qua `IVariantDirectory`. |
-| **Sales** | `sales` | Báo giá giỏ, tạo/xem/hủy đơn, lịch sử trạng thái, admin sales và hết hạn đơn. | Dùng giá Catalog, profile Identity, kho Inventory, hướng dẫn Payments; cấp `IOrderPayments`. |
-| **Payments** | `payments` | Hướng dẫn chuyển khoản VietQR, nhận webhook SePay, hộp thư sự kiện, đối soát. | Gọi `IOrderPayments` của Sales trong transaction xử lý thanh toán. |
-| **Content** | `content` | Bài viết/chủ đề, nội dung công khai, CMS API, media, lịch khóa học, đăng ký tư vấn, sitemap. | Dùng Identity cho policy và tác giả seed; chia sẻ sitemap với Catalog. |
-| **Audit** | `audit` | Nhật ký thao tác quản trị và API đọc nhật ký. | Cấp `IAdminAudit`; hiện được Identity dùng khi khóa/mở khóa tài khoản. |
+| **Identity** | `identity` | Đăng ký, đăng nhập, refresh/logout, hồ sơ, đổi mật khẩu, khóa/mở khóa user, policy và rate limit. | Cấp `IUserProfiles`, `IUserDirectory`, `Policies`, `CurrentUser`; ghi Audit. |
+| **Catalog** | `catalog` | Danh mục, sản phẩm và gói bán; API đọc công khai, tìm kiếm, CRUD quản trị sản phẩm/gói (PR-24), seed demo. | Cấp `ICatalogSearch`, `IVariantPricing`, `IVariantDirectory`, `IProductSitemap`; đọc tồn qua `IStockQuery`; ghi Audit. |
+| **Inventory** | `inventory` | Nhập và quản lý license key đã mã hóa; số lượng tồn; giữ, trả, giao, thu hồi key. | Cấp `IStockQuery`, `IKeyReservation`; tra SKU qua `IVariantDirectory`; ghi Audit. |
+| **Sales** | `sales` | Báo giá giỏ, tạo/xem/hủy đơn, lịch sử trạng thái, admin sales, xuất CSV/XLSX và hết hạn đơn. | Dùng giá Catalog, profile Identity, kho Inventory, hướng dẫn Payments; cấp `IOrderPayments`, `IOrderLookup`, `IOrderActivity`; ghi Audit. |
+| **Payments** | `payments` | Hướng dẫn chuyển khoản VietQR, nhận webhook SePay, hộp thư sự kiện, đối soát. | Cấp `IPaymentInstructions`, `IPaymentLedger`; gọi `IOrderPayments` của Sales; ghi Audit. |
+| **Content** | `content` | Bài viết/chủ đề (6 loại), nội dung công khai, CMS API, media sanitizer, lịch khóa học, đăng ký tư vấn, sitemap. | Dùng Identity cho policy `content` và tác giả seed; ghép sitemap với `IProductSitemap` của Catalog. |
+| **Assistant** | `assistant` | Trợ lý AI tư vấn sản phẩm/đơn hàng qua luồng SSE, vòng lặp 6 tool, preserved thinking, trần ngân sách ngày và bộ chấm `EvalGrader`. | Đọc `ICatalogSearch`, `IVariantPricing` (Catalog), `IStockQuery` (Inventory), `IOrderLookup` (Sales); chuyển form lead qua sự kiện `handoff`. |
+| **Audit** | `audit` | Nhật ký thao tác quản trị append-only và API đọc nhật ký. | Cấp `IAdminAudit` cho Identity, Catalog, Inventory, Sales, Payments; tra tên actor qua `IUserDirectory`. |
 
-Chi tiết từng luồng HTTP, tác vụ nền, giao tiếp qua Contracts và file triển khai nằm trong [server-data-flows.md](docs/server-data-flows.md).
+Chi tiết từng luồng HTTP, tác vụ nền, giao tiếp qua Contracts và file triển khai nằm trong [server-data-flows.md](docs/server-data-flows.md). Kế hoạch mở rộng `IContentSearch` nối dữ liệu Content sang Assistant nằm tại [ai-content-search-plan.md](docs/design/ai-content-search-plan.md).
 
-**Giới hạn cần biết khi phát triển:** hiện có API public để đọc Catalog và API admin cho Sales, Inventory, Payments, Identity, Content, Audit. Chưa có controller admin để CRUD danh mục/sản phẩm Catalog trong server hiện tại. Các action audit cho sản phẩm/đơn hàng được khai báo trước trong danh sách audit nhưng không đồng nghĩa đã có use case tương ứng.
+**Lưu ý vận hành mặc định:** trợ lý AI (`Assistant:Enabled`), form đăng ký tư vấn (`Content:Leads:ConsentVersion`), đặt hàng chuyển khoản (`Payments:BankTransfer:*`) và webhook SePay (`Payments:Sepay:WebhookSecret`) đều **đóng an toàn mặc định** cho tới khi được cấu hình đầy đủ trên môi trường tương ứng.
 
 ## 4. HTTP API
 
@@ -106,6 +111,7 @@ Mọi route bắt đầu bằng `/api/`. MVC yêu cầu xác thực mặc địn
 | Catalog | `GET /api/categories`, `GET /api/products`, `GET /api/products/search`, `GET /api/products/{slug}` | Cây danh mục, danh sách/tìm kiếm, chi tiết sản phẩm và các gói đang bán. |
 | Content | `GET /api/content/topics`, `GET /api/content/posts`, `GET /api/content/posts/{type}/{slug}`, `GET /api/content/featured`, `GET /api/content/courses/{slug}/sessions`, `GET /api/content/sitemap.xml` | Đọc nội dung đã đăng; GET nội dung thường cache 60 giây, sitemap cache 1 giờ. |
 | Lead | `POST /api/content/leads` | Nhận đăng ký; đóng nếu chưa cấu hình phiên bản văn bản đồng ý. |
+| Assistant status | `GET /api/assistant/status` | Cờ hiển thị widget trợ lý AI, yêu cầu đăng nhập và thông báo pháp lý. |
 | Cart | `POST /api/cart/quote` | Báo giá/tồn theo dữ liệu server tính. |
 | Orders | `POST /api/orders`, `GET /api/orders/{code}`, `POST /api/orders/{code}/cancel`, `GET /api/me/orders` | Tạo và quản lý đơn của tài khoản hiện tại. |
 | Auth | `POST /api/auth/register`, `/login`, `/refresh`, `/logout` | Quản lý phiên. |
@@ -115,11 +121,14 @@ Mọi route bắt đầu bằng `/api/`. MVC yêu cầu xác thực mặc địn
 | Nhóm | Endpoint chính | Quyền |
 | --- | --- | --- |
 | Hồ sơ | `GET /api/me`, `PUT /api/me/password`, `POST /api/me/logout-all` | Bearer token. |
+| Assistant chat | `POST /api/assistant/chat` (SSE), `GET /api/assistant/conversations/{id}`, `POST /api/assistant/messages/{id}/feedback` | Bearer token (khi `Assistant:Enabled = true` và thuộc `AllowedRoles`). |
 | Identity admin | `GET /api/admin/ping`, `POST /api/admin/users/{id}/lock`, `/unlock` | Admin đang hoạt động. |
-| Content admin | `/api/admin/content/*` | `editor` hoặc `admin`; bài, revision, ảnh, chủ đề, khóa học và leads. |
-| Sales admin | `/api/admin/sales/overview`, `/api/admin/orders*`, `/api/admin/customers` | Admin đang hoạt động. |
+| Catalog admin | `/api/admin/catalog/categories`, `/products*`, `/variants*` | Admin; kiểm `xmin`, cảnh báo đổi giá > 50% và ghi Audit. |
+| Content admin | `/api/admin/content/*` (`summary`, `posts`, `topics`, `courses`, `leads`, `media`) | `editor` hoặc `admin`; bài, revision, ảnh, chủ đề, khóa học và leads. |
+| Sales admin | `/api/admin/sales/overview`, `/api/admin/orders*`, `/api/admin/customers`, `/api/admin/exports/*` | Admin đang hoạt động. |
 | Inventory admin | `GET /api/admin/inventory`, `/batches`, `POST /api/admin/inventory/import` | Admin; endpoint không trả license key rõ. |
 | Payment admin | `GET /api/admin/payments/unresolved`, `POST /api/admin/payments/{id}/resolve` | Admin. |
+| Assistant admin | `GET /api/admin/assistant/conversations*`, `GET /api/admin/assistant/usage` | Admin; lọc hội thoại bị 👎 và đối soát token/chi phí ngày. |
 | Audit admin | `GET /api/admin/audit` | Admin. |
 | SePay | `POST /api/payments/webhooks/sepay` | Không dùng Bearer; kiểm tra IP, HMAC và timestamp khi bật. |
 
@@ -149,6 +158,9 @@ Nguồn cấu hình là `appsettings*.json`, User Secrets và biến môi trư�
 | `Payments:Sepay:WebhookSecret` | Bật webhook SePay | Trống thì endpoint webhook trả 404. |
 | `Content:Leads:ConsentVersion` | Phiên bản nội dung đồng ý trên form lead | Trống thì lead trả `422 content.leads_unavailable`. |
 | `Content:MediaRoot`, `CONTENT_MEDIA_DIR` | Lưu file ảnh và mount thư mục host vào container | Không ghi được thì riêng upload ảnh thất bại; API còn hoạt động. |
+| `Assistant:Enabled`, `Assistant:AllowedRoles` | Bật trợ lý AI và giới hạn role (vd. `admin`, `editor` ở giai đoạn Pilot) | Mặc định `false` ⇒ endpoint chat trả 404, widget ẩn. |
+| `Assistant:Model`, `Assistant:ApiKey` (`ANTHROPIC_API_KEY`), `Assistant:Pricing:*` | Model Anthropic Messages API, khóa API và bảng giá USD/1M token | Bắt buộc (fail-fast khi khởi động) nếu `Assistant:Enabled = true`. |
+| `Assistant:DailyBudgetUsd` | Trần chi phí AI ước tính mỗi ngày (giờ VN) | Mặc định `10` USD; chạm trần ⇒ `503 assistant.paused` tới hết ngày. |
 
 Production bắt buộc thêm `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD`. Tạo giá trị theo [docker-compose.prod.yml](docker-compose.prod.yml) và các hướng dẫn vận hành; không sao chép secret production vào tài liệu/issue. Nginx phục vụ `/media/` trực tiếp từ thư mục media host.
 
@@ -296,7 +308,8 @@ Chống ghi đè: GET trả `ETag`; mọi thao tác sửa bài/chủ đề gửi
 
 | Method · Path | Ghi chú |
 |---|---|
-| `GET /api/admin/content/posts?type=&status=&topicId=&q=&cursor=` · `GET …/posts/{id}` | Gồm cả nháp; sửa gần nhất trước |
+| `GET /api/admin/content/summary` | Số liệu tổng quan: bản nháp, hẹn giờ, đang hiện, lưu trữ và lead mới |
+| `GET /api/admin/content/posts?type=&status=&topicId=&q=&cursor=` · `GET …/posts/{id}` | Gồm cả nháp; lọc cả trạng thái ảo `scheduled` / `live`; sửa gần nhất trước |
 | `POST /api/admin/content/posts` `{type, slug, content}` | Tạo **nháp** + revision đầu. Slug cố định (đổi bằng thao tác riêng) |
 | `PUT …/posts/{id}` | Lưu nội dung (khối được kiểm theo danh sách trắng, ảnh phải tồn tại) ⇒ revision mới |
 | `POST …/{id}/publish` `{publishedAt?}` · `…/unpublish` · `…/archive` | `publishedAt` tương lai = hẹn giờ |
