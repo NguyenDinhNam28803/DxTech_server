@@ -34,7 +34,7 @@ public sealed class AdminMediaHandler
 
     public async Task<Result<MediaView>> UploadAsync(Stream content, long? declaredLength, string? alt, Guid userId, CancellationToken ct)
     {
-        if (declaredLength is > MediaFile.MaxBytes)
+        if (declaredLength is > MediaFile.MaxUploadInputBytes)
         {
             return TooLarge();
         }
@@ -45,7 +45,7 @@ public sealed class AdminMediaHandler
             return Error.Validation("content.invalid_media", "Mô tả ảnh tối đa 200 ký tự.");
         }
 
-        // Đọc tối đa MaxBytes + 1: vượt ⇒ từ chối mà không giữ cả file lớn trong bộ nhớ.
+        // Đọc tối đa MaxUploadInputBytes + 1: vượt 20 MB ⇒ từ chối; từ 2–20 MB ⇒ tự giải mã & nén sang WebP <= 2 MB.
         byte[] raw;
         using (var buffer = new MemoryStream())
         {
@@ -54,7 +54,7 @@ public sealed class AdminMediaHandler
             while ((read = await content.ReadAsync(chunk, ct)) > 0)
             {
                 buffer.Write(chunk, 0, read);
-                if (buffer.Length > MediaFile.MaxBytes)
+                if (buffer.Length > MediaFile.MaxUploadInputBytes)
                 {
                     return TooLarge();
                 }
@@ -63,7 +63,7 @@ public sealed class AdminMediaHandler
             raw = buffer.ToArray();
         }
 
-        (SanitizedImage? image, string? error) = ImageSanitizer.Sanitize(raw);
+        (SanitizedImage? image, string? error) = ImageCompressor.ProcessToLimit(raw, MediaFile.TargetMaxStoredBytes);
         if (image is null)
         {
             return Error.Validation("content.invalid_media", error!);
@@ -180,7 +180,8 @@ public sealed class AdminMediaHandler
         return new MediaView(m.Id, baseUrl + m.RelativePath, m.ContentType, m.Bytes, m.Width, m.Height, m.AltDefault, m.CreatedAt, duplicate, removed);
     }
 
-    private static Error TooLarge() => Error.Validation("content.invalid_media", $"Ảnh tối đa {MediaFile.MaxBytes / 1024 / 1024} MB.");
+    private static Error TooLarge() => Error.Validation("content.invalid_media",
+        $"Ảnh gốc tối đa {MediaFile.MaxUploadInputBytes / 1024 / 1024} MB (hệ thống tự động nén xuống ≤ {MediaFile.TargetMaxStoredBytes / 1024 / 1024} MB).");
 
     private static void TryDelete(string path)
     {

@@ -180,6 +180,25 @@ BEGIN
 END
 $roles5c$;
 
+-- 5c2. Content AI & Editorial Standards: bảng cấu hình singleton không xoá cứng --------------------------
+-- Giống hệt server/Modules/Content/Persistence/ContentAiConfigurations.cs (ContentAiPrivileges.Sql).
+DO $roles5c2$
+BEGIN
+  IF to_regclass('content.editorial_standards') IS NOT NULL THEN
+    EXECUTE $sql$
+        DO $content_ai$
+        BEGIN
+          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dxtechs_app') THEN
+            REVOKE DELETE, TRUNCATE ON content.editorial_standards FROM dxtechs_app;
+            REVOKE TRUNCATE ON content.ai_topic_queue FROM dxtechs_app;
+          END IF;
+        END
+        $content_ai$;
+    $sql$;
+  END IF;
+END
+$roles5c2$;
+
 -- 5d. Audit (PR-23): nhật ký thao tác quản trị chỉ thêm — không sửa, không xoá dấu vết -------------------
 -- Giống hệt server/Modules/Audit/Persistence/AuditPrivileges.cs. Bỏ qua khi migration Audit_AdminActions chưa chạy.
 DO $roles5d$

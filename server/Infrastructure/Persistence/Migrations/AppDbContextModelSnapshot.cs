@@ -756,6 +756,94 @@ namespace server.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("server.Modules.Content.Domain.AiTopicItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("GeneratedPostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generated_post_id");
+
+                    b.Property<string>("Keyword")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("keyword");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("PostType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("news")
+                        .HasColumnName("post_type");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer")
+                        .HasColumnName("priority");
+
+                    b.Property<string>("PromptHint")
+                        .HasColumnType("text")
+                        .HasColumnName("prompt_hint");
+
+                    b.Property<DateOnly?>("ScheduledFor")
+                        .HasColumnType("date")
+                        .HasColumnName("scheduled_for");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("queued")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TopicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("topic_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_topic_queue");
+
+                    b.HasIndex("GeneratedPostId")
+                        .HasDatabaseName("ix_ai_topic_queue_generated_post_id");
+
+                    b.HasIndex("TopicId")
+                        .HasDatabaseName("ix_ai_topic_queue_topic_id");
+
+                    b.HasIndex("Status", "Priority", "CreatedAt")
+                        .IsDescending(false, true, false)
+                        .HasDatabaseName("ix_ai_topic_queue_dispatch");
+
+                    b.ToTable("ai_topic_queue", "content", t =>
+                        {
+                            t.HasCheckConstraint("ck_ai_topic_queue_error", "last_error IS NULL OR char_length(last_error) <= 1000");
+
+                            t.HasCheckConstraint("ck_ai_topic_queue_hint", "prompt_hint IS NULL OR char_length(prompt_hint) <= 1000");
+
+                            t.HasCheckConstraint("ck_ai_topic_queue_keyword", "char_length(keyword) BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("ck_ai_topic_queue_post_type", "post_type IN ('news', 'solution', 'training', 'resource', 'glossary', 'page')");
+
+                            t.HasCheckConstraint("ck_ai_topic_queue_status", "status IN ('queued', 'generating', 'completed', 'failed')");
+                        });
+                });
+
             modelBuilder.Entity("server.Modules.Content.Domain.CourseSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -829,6 +917,196 @@ namespace server.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_course_sessions_seats", "seats IS NULL OR seats > 0");
 
                             t.HasCheckConstraint("ck_course_sessions_status", "status IN ('open', 'full', 'closed')");
+                        });
+                });
+
+            modelBuilder.Entity("server.Modules.Content.Domain.EditorialStandard", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AiModel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("gemini-2.5-flash")
+                        .HasColumnName("ai_model");
+
+                    b.Property<bool>("AutoSuggestTopicWhenQueueEmpty")
+                        .HasColumnType("boolean")
+                        .HasColumnName("auto_suggest_topic_when_queue_empty");
+
+                    b.Property<int>("BodyMaxWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("body_max_words");
+
+                    b.Property<int>("BodyMinWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("body_min_words");
+
+                    b.Property<string>("BrandGuidelines")
+                        .HasColumnType("text")
+                        .HasColumnName("brand_guidelines");
+
+                    b.Property<bool>("DailyEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("daily_enabled");
+
+                    b.Property<int>("DailyHourVn")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_hour_vn");
+
+                    b.Property<int>("DailyQuota")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_quota");
+
+                    b.Property<string>("DefaultPostType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("news")
+                        .HasColumnName("default_post_type");
+
+                    b.Property<Guid?>("DefaultTopicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("default_topic_id");
+
+                    b.Property<int>("ExcerptMaxWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("excerpt_max_words");
+
+                    b.Property<int>("ExcerptMinWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("excerpt_min_words");
+
+                    b.Property<string>("ForbiddenWords")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("forbidden_words")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<DateTimeOffset?>("LastDailyRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_daily_run_at");
+
+                    b.Property<int>("MaxParagraphWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_paragraph_words");
+
+                    b.Property<int>("MinFaqCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_faq_count");
+
+                    b.Property<int>("MinH2Count")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_h2_count");
+
+                    b.Property<int>("MinKeyPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_key_points");
+
+                    b.Property<bool>("RequireCallout")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_callout");
+
+                    b.Property<bool>("RequireCoverImage")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_cover_image");
+
+                    b.Property<bool>("RequireInternalLinkOrCta")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_internal_link_or_cta");
+
+                    b.Property<bool>("RequireQuestionH2")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_question_h2");
+
+                    b.Property<int>("SeoDescMaxChars")
+                        .HasColumnType("integer")
+                        .HasColumnName("seo_desc_max_chars");
+
+                    b.Property<int>("SeoDescMaxWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("seo_desc_max_words");
+
+                    b.Property<int>("SeoDescMinChars")
+                        .HasColumnType("integer")
+                        .HasColumnName("seo_desc_min_chars");
+
+                    b.Property<int>("SeoDescMinWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("seo_desc_min_words");
+
+                    b.Property<int>("SeoTitleMaxChars")
+                        .HasColumnType("integer")
+                        .HasColumnName("seo_title_max_chars");
+
+                    b.Property<int>("SeoTitleMaxWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("seo_title_max_words");
+
+                    b.Property<int>("SeoTitleMinChars")
+                        .HasColumnType("integer")
+                        .HasColumnName("seo_title_min_chars");
+
+                    b.Property<int>("SeoTitleMinWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("seo_title_min_words");
+
+                    b.Property<int>("TitleMaxChars")
+                        .HasColumnType("integer")
+                        .HasColumnName("title_max_chars");
+
+                    b.Property<int>("TitleMaxWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("title_max_words");
+
+                    b.Property<int>("TitleMinWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("title_min_words");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_editorial_standards");
+
+                    b.HasIndex("DefaultTopicId")
+                        .HasDatabaseName("ix_editorial_standards_default_topic_id");
+
+                    b.HasIndex("UpdatedBy")
+                        .HasDatabaseName("ix_editorial_standards_updated_by");
+
+                    b.ToTable("editorial_standards", "content", t =>
+                        {
+                            t.HasCheckConstraint("ck_editorial_standards_body", "body_min_words BETWEEN 30 AND 10000 AND body_max_words >= body_min_words AND body_max_words <= 20000 AND max_paragraph_words BETWEEN 20 AND 500");
+
+                            t.HasCheckConstraint("ck_editorial_standards_daily", "daily_hour_vn BETWEEN 0 AND 23 AND daily_quota BETWEEN 1 AND 10 AND default_post_type IN ('news', 'solution', 'training', 'resource', 'glossary', 'page') AND char_length(ai_model) BETWEEN 1 AND 80");
+
+                            t.HasCheckConstraint("ck_editorial_standards_excerpt", "excerpt_min_words BETWEEN 0 AND 120 AND excerpt_max_words >= excerpt_min_words AND excerpt_max_words <= 150");
+
+                            t.HasCheckConstraint("ck_editorial_standards_forbidden", "jsonb_typeof(forbidden_words) = 'array' AND jsonb_array_length(forbidden_words) <= 100");
+
+                            t.HasCheckConstraint("ck_editorial_standards_guidelines", "brand_guidelines IS NULL OR char_length(brand_guidelines) <= 3000");
+
+                            t.HasCheckConstraint("ck_editorial_standards_id", "char_length(id) BETWEEN 1 AND 32");
+
+                            t.HasCheckConstraint("ck_editorial_standards_seo_desc", "seo_desc_min_words BETWEEN 1 AND 80 AND seo_desc_max_words >= seo_desc_min_words AND seo_desc_max_words <= 100 AND seo_desc_min_chars BETWEEN 30 AND 160 AND seo_desc_max_chars >= seo_desc_min_chars AND seo_desc_max_chars <= 160");
+
+                            t.HasCheckConstraint("ck_editorial_standards_seo_title", "seo_title_min_words BETWEEN 1 AND 50 AND seo_title_max_words >= seo_title_min_words AND seo_title_max_words <= 60 AND seo_title_min_chars BETWEEN 10 AND 70 AND seo_title_max_chars >= seo_title_min_chars AND seo_title_max_chars <= 70");
+
+                            t.HasCheckConstraint("ck_editorial_standards_structure", "min_h2_count BETWEEN 0 AND 20 AND min_faq_count BETWEEN 0 AND 20 AND min_key_points BETWEEN 0 AND 10");
+
+                            t.HasCheckConstraint("ck_editorial_standards_title", "title_min_words BETWEEN 1 AND 60 AND title_max_words >= title_min_words AND title_max_words <= 80 AND title_max_chars BETWEEN 20 AND 200");
                         });
                 });
 
@@ -1114,6 +1392,14 @@ namespace server.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
 
+                    b.Property<string>("QualityReport")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("quality_report");
+
+                    b.Property<short?>("QualityScore")
+                        .HasColumnType("smallint")
+                        .HasColumnName("quality_score");
+
                     b.Property<short?>("ReadingMinutes")
                         .HasColumnType("smallint")
                         .HasColumnName("reading_minutes");
@@ -1141,12 +1427,23 @@ namespace server.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("manual")
+                        .HasColumnName("source");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text")
                         .HasDefaultValue("draft")
                         .HasColumnName("status");
+
+                    b.Property<string>("TargetKeyword")
+                        .HasColumnType("text")
+                        .HasColumnName("target_keyword");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -1207,6 +1504,11 @@ namespace server.Infrastructure.Persistence.Migrations
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_posts_admin_list");
 
+                    b.HasIndex("Status", "UpdatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_posts_status_updated_at")
+                        .HasFilter("deleted_at IS NULL");
+
                     b.HasIndex("TopicId", "SortOrder")
                         .HasDatabaseName("ix_posts_topic_id_sort_order");
 
@@ -1228,13 +1530,21 @@ namespace server.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_posts_published_at", "status <> 'published' OR published_at IS NOT NULL");
 
+                            t.HasCheckConstraint("ck_posts_quality_report", "quality_report IS NULL OR jsonb_typeof(quality_report) = 'object'");
+
+                            t.HasCheckConstraint("ck_posts_quality_score", "quality_score IS NULL OR quality_score BETWEEN 0 AND 100");
+
                             t.HasCheckConstraint("ck_posts_reading_minutes", "reading_minutes IS NULL OR reading_minutes BETWEEN 1 AND 600");
 
                             t.HasCheckConstraint("ck_posts_seo", "(seo_title IS NULL OR char_length(seo_title) <= 70) AND (seo_description IS NULL OR char_length(seo_description) <= 160)");
 
                             t.HasCheckConstraint("ck_posts_slug", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 150");
 
-                            t.HasCheckConstraint("ck_posts_status", "status IN ('draft', 'published', 'archived')");
+                            t.HasCheckConstraint("ck_posts_source", "source IN ('manual', 'ai_daily', 'ai_api')");
+
+                            t.HasCheckConstraint("ck_posts_status", "status IN ('draft', 'pending_review', 'published', 'archived')");
+
+                            t.HasCheckConstraint("ck_posts_target_keyword", "target_keyword IS NULL OR char_length(target_keyword) <= 150");
 
                             t.HasCheckConstraint("ck_posts_title", "char_length(title) BETWEEN 1 AND 200");
                         });
@@ -2390,6 +2700,21 @@ namespace server.Infrastructure.Persistence.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("server.Modules.Content.Domain.AiTopicItem", b =>
+                {
+                    b.HasOne("server.Modules.Content.Domain.Post", null)
+                        .WithMany()
+                        .HasForeignKey("GeneratedPostId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_ai_topic_queue_posts_generated_post_id");
+
+                    b.HasOne("server.Modules.Content.Domain.Topic", null)
+                        .WithMany()
+                        .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_ai_topic_queue_topics_topic_id");
+                });
+
             modelBuilder.Entity("server.Modules.Content.Domain.CourseSession", b =>
                 {
                     b.HasOne("server.Modules.Content.Domain.Post", null)
@@ -2398,6 +2723,21 @@ namespace server.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_course_sessions_posts_post_id");
+                });
+
+            modelBuilder.Entity("server.Modules.Content.Domain.EditorialStandard", b =>
+                {
+                    b.HasOne("server.Modules.Content.Domain.Topic", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultTopicId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_editorial_standards_topics_default_topic_id");
+
+                    b.HasOne("server.Modules.Identity.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_editorial_standards_users_updated_by");
                 });
 
             modelBuilder.Entity("server.Modules.Content.Domain.Lead", b =>

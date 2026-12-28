@@ -18,11 +18,14 @@ namespace server.Modules.Content.Features.Admin;
 public sealed record PostInput(
     string? Title, string? Excerpt, string? Label, JsonElement? Blocks, List<string>? KeyPoints,
     Guid? TopicId, Guid? ParentId, Guid? CoverMediaId, string? CoverImageAlt,
-    string? SeoTitle, string? SeoDescription, int SortOrder, bool IsFeatured);
+    string? SeoTitle, string? SeoDescription, int SortOrder, bool IsFeatured,
+    string? TargetKeyword = null);
 
 public sealed record CreatePostCommand(string? Type, string? Slug, PostInput Content);
 
 public sealed record PublishCommand(DateTimeOffset? PublishedAt);
+
+public sealed record RejectPostCommand(bool MoveToDraft = false);
 
 public sealed record ChangeSlugCommand(string? Slug);
 
@@ -31,15 +34,18 @@ public sealed record AdminPostView(
     JsonElement Blocks, IReadOnlyList<string> KeyPoints, Guid? TopicId, Guid? ParentId,
     Guid? CoverMediaId, string? CoverImageUrl, string? CoverImageAlt, string? SeoTitle, string? SeoDescription,
     short? ReadingMinutes, int SortOrder, bool IsFeatured, DateTimeOffset? PublishedAt,
-    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, Guid UpdatedBy, uint Version);
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, Guid UpdatedBy, uint Version,
+    string Source = "manual", string? TargetKeyword = null, short? QualityScore = null, JsonElement? QualityReport = null);
 
-public sealed record AdminPostRow(Guid Id, string Type, string Slug, string Status, string Title, Guid? TopicId, Guid? ParentId,
-    DateTimeOffset? PublishedAt, DateTimeOffset UpdatedAt, bool IsFeatured);
+public sealed record AdminPostRow(
+    Guid Id, string Type, string Slug, string Status, string Title, Guid? TopicId, Guid? ParentId,
+    DateTimeOffset? PublishedAt, DateTimeOffset UpdatedAt, bool IsFeatured,
+    string Source = "manual", short? QualityScore = null, string? TargetKeyword = null);
 
 public sealed record AdminPostPage(IReadOnlyList<AdminPostRow> Items, string? NextCursor);
 
-/// <summary>Số liệu cho trang biên tập (CT-UI): bài theo trạng thái — "hẹn giờ" tách khỏi "đã đăng" — và lead mới chờ xử lý.</summary>
-public sealed record AdminContentSummary(int Draft, int Scheduled, int Live, int Archived, int LeadsNew);
+/// <summary>Số liệu cho trang biên tập (CT-UI): bài theo trạng thái — gồm cả hàng chờ duyệt AI (<c>PendingReview</c>) — và lead mới chờ xử lý.</summary>
+public sealed record AdminContentSummary(int Draft, int Scheduled, int Live, int Archived, int LeadsNew, int PendingReview = 0);
 
 public sealed record RevisionRow(long Id, string Title, Guid SavedBy, DateTimeOffset SavedAt);
 
@@ -48,6 +54,8 @@ public sealed class AdminListPostsQuery
     public string? Type { get; init; }
 
     public string? Status { get; init; }
+
+    public string? Source { get; init; }
 
     public Guid? TopicId { get; init; }
 
@@ -70,6 +78,8 @@ public sealed partial class AdminPostsHandler
     internal const string ScheduledStatus = "scheduled";
 
     internal const string LiveStatus = "live";
+
+    private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
 
     private readonly AppDbContext _db;
     private readonly TimeProvider _clock;
@@ -119,13 +129,23 @@ public sealed partial class AdminPostsHandler
             }
             else if (!SnakeCaseEnumConverter<PostStatus>.DbValues.Contains(q.Status))
             {
-                return Error.Validation("content.invalid_status", "Trạng thái: draft, published, scheduled, live hoặc archived.");
+                return Error.Validation("content.invalid_status", "Trạng thái: draft, pending_review, published, scheduled, live hoặc archived.");
             }
             else
             {
                 PostStatus status = SnakeCaseEnumConverter<PostStatus>.FromProvider(q.Status);
                 posts = posts.Where(p => p.Status == status);
             }
+        }
+
+        if (q.Source is not null)
+        {
+            if (!SnakeCaseEnumConverter<PostSource>.TryFromProvider(q.Source, out PostSource src))
+            {
+                return Error.Validation("content.invalid_source", "Nguồn bài: manual, ai_daily hoặc ai_api.");
+            }
+
+            posts = posts.Where(p => p.Source == src);
         }
 
         if (q.TopicId is { } topicId)
@@ -152,8 +172,10 @@ public sealed partial class AdminPostsHandler
         int limit = Math.Clamp(q.Limit, 1, MaxListLimit);
         List<Post> rows = await posts.OrderByDescending(p => p.UpdatedAt).ThenByDescending(p => p.Id).Take(limit + 1).ToListAsync(ct);
         return new AdminPostPage(
-            rows.Take(limit).Select(p => new AdminPostRow(p.Id, TypeName(p.PostType), p.Slug, StatusName(p.Status), p.Title,
-                p.TopicId, p.ParentId, p.PublishedAt, p.UpdatedAt, p.IsFeatured)).ToList(),
+            rows.Take(limit).Select(p => new AdminPostRow(
+                p.Id, TypeName(p.PostType), p.Slug, StatusName(p.Status), p.Title,
+                p.TopicId, p.ParentId, p.PublishedAt, p.UpdatedAt, p.IsFeatured,
+                SourceName(p.Source), p.QualityScore, p.TargetKeyword)).ToList(),
             rows.Count > limit ? PublicContentHandler.EncodeCursor(rows[limit - 1].UpdatedAt, rows[limit - 1].Id) : null);
     }
 
@@ -166,6 +188,7 @@ public sealed partial class AdminPostsHandler
             .Select(g => new
             {
                 Draft = g.Count(p => p.Status == PostStatus.Draft),
+                PendingReview = g.Count(p => p.Status == PostStatus.PendingReview),
                 Scheduled = g.Count(p => p.Status == PostStatus.Published && p.PublishedAt > now),
                 Live = g.Count(p => p.Status == PostStatus.Published && (p.PublishedAt == null || p.PublishedAt <= now)),
                 Archived = g.Count(p => p.Status == PostStatus.Archived),
@@ -173,8 +196,8 @@ public sealed partial class AdminPostsHandler
             .SingleOrDefaultAsync(ct);
         int leadsNew = await _db.Set<Lead>().CountAsync(l => l.Status == LeadStatus.New, ct);
         return counts is null
-            ? new AdminContentSummary(0, 0, 0, 0, leadsNew)
-            : new AdminContentSummary(counts.Draft, counts.Scheduled, counts.Live, counts.Archived, leadsNew);
+            ? new AdminContentSummary(0, 0, 0, 0, leadsNew, 0)
+            : new AdminContentSummary(counts.Draft, counts.Scheduled, counts.Live, counts.Archived, leadsNew, counts.PendingReview);
     }
 
     public async Task<Result<AdminPostView>> GetAsync(Guid id, CancellationToken ct)
@@ -243,6 +266,26 @@ public sealed partial class AdminPostsHandler
             return Task.CompletedTask;
         });
 
+    /// <summary>Duyệt bài AI chờ kiểm duyệt (<c>pending_review</c>) ⇒ xuất bản ngay hoặc theo giờ hẹn.</summary>
+    public Task<Result<AdminPostView>> ApproveAsync(Guid id, uint expectedVersion, PublishCommand c, Guid userId, CancellationToken ct)
+        => PublishAsync(id, expectedVersion, c, userId, ct);
+
+    /// <summary>Từ chối bài chờ duyệt ⇒ chuyển sang lưu trữ (hoặc chuyển về nháp thường nếu <c>MoveToDraft = true</c>).</summary>
+    public Task<Result<AdminPostView>> RejectAsync(Guid id, uint expectedVersion, RejectPostCommand c, Guid userId, CancellationToken ct)
+        => MutateAsync(id, expectedVersion, userId, ct, (post, _) =>
+        {
+            post.Status = c.MoveToDraft ? PostStatus.Draft : PostStatus.Archived;
+            return Task.CompletedTask;
+        });
+
+    /// <summary>Đưa bài nháp vào hàng chờ kiểm duyệt (<c>pending_review</c>).</summary>
+    public Task<Result<AdminPostView>> SubmitReviewAsync(Guid id, uint expectedVersion, Guid userId, CancellationToken ct)
+        => MutateAsync(id, expectedVersion, userId, ct, (post, _) =>
+        {
+            post.Status = PostStatus.PendingReview;
+            return Task.CompletedTask;
+        });
+
     public Task<Result<AdminPostView>> UnpublishAsync(Guid id, uint expectedVersion, bool archive, Guid userId, CancellationToken ct)
         => MutateAsync(id, expectedVersion, userId, ct, (post, _) =>
         {
@@ -266,6 +309,7 @@ public sealed partial class AdminPostsHandler
             post.Blocks = rev.Blocks;
             post.KeyPoints = [.. rev.KeyPoints];
             post.ReadingMinutes = ContentBlocks.ReadingMinutes(ContentBlocks.Validate(rev.Blocks).PlainText);
+            await RefreshQualityEvaluationAsync(post, ct);
         }, revision: true);
 
     public Task<Result<AdminPostView>> ChangeSlugAsync(Guid id, uint expectedVersion, ChangeSlugCommand c, Guid userId, CancellationToken ct)
@@ -328,8 +372,6 @@ public sealed partial class AdminPostsHandler
             return Conflict();
         }
 
-        // Hai lớp: so version client gửi với bản vừa đọc (người khác đã lưu trước đó), rồi EF kèm "WHERE xmin = <đã đọc>"
-        // khi UPDATE (người khác lưu xen giữa lúc đọc và lúc ghi) ⇒ DbUpdateConcurrencyException ⇒ 409.
         var errors = new Dictionary<string, string[]>();
         await change(post, errors);
         if (errors.Count > 0)
@@ -373,6 +415,7 @@ public sealed partial class AdminPostsHandler
         CheckLength(errors, "seoTitle", input.SeoTitle, Post.SeoTitleMaxLength);
         CheckLength(errors, "seoDescription", input.SeoDescription, Post.SeoDescriptionMaxLength);
         CheckLength(errors, "coverImageAlt", input.CoverImageAlt, 200);
+        CheckLength(errors, "targetKeyword", input.TargetKeyword, Post.TargetKeywordMaxLength);
 
         List<string> keyPoints = (input.KeyPoints ?? []).Select(k => k?.Trim() ?? "").Where(k => k.Length > 0).ToList();
         if (keyPoints.Count > Post.MaxKeyPoints || keyPoints.Any(k => k.Length > Post.KeyPointMaxLength))
@@ -430,9 +473,34 @@ public sealed partial class AdminPostsHandler
         post.CoverImageAlt = Clean(input.CoverImageAlt);
         post.SeoTitle = Clean(input.SeoTitle);
         post.SeoDescription = Clean(input.SeoDescription);
+        if (input.TargetKeyword is not null)
+        {
+            post.TargetKeyword = Clean(input.TargetKeyword);
+        }
+
         post.SortOrder = input.SortOrder;
         post.IsFeatured = input.IsFeatured;
         post.ReadingMinutes = check.PlainText.Length > 0 ? ContentBlocks.ReadingMinutes(check.PlainText) : null;
+
+        await RefreshQualityEvaluationAsync(post, ct);
+    }
+
+    internal async Task RefreshQualityEvaluationAsync(Post post, CancellationToken ct)
+    {
+        EditorialStandard std = await _db.Set<EditorialStandard>().AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == EditorialStandard.DefaultId, ct) ?? new EditorialStandard();
+        EditorialEvaluation eval = EditorialStandardValidator.Evaluate(
+            std,
+            post.Title,
+            post.Excerpt,
+            post.SeoTitle,
+            post.SeoDescription,
+            post.KeyPoints,
+            post.Blocks,
+            post.TargetKeyword,
+            post.CoverMediaId is not null || !string.IsNullOrEmpty(post.CoverImageUrl));
+        post.QualityScore = eval.Score;
+        post.QualityReport = JsonSerializer.Serialize(eval, JsonWeb);
     }
 
     private async Task<BlocksCheck> CheckBlocksAsync(string blocks, Dictionary<string, string[]> errors, CancellationToken ct)
@@ -457,9 +525,30 @@ public sealed partial class AdminPostsHandler
         return check;
     }
 
-    private async Task<bool> SlugTakenAsync(PostType type, string slug, Guid? exceptId, CancellationToken ct)
-        => await _db.Set<Post>().AnyAsync(p => p.PostType == type && p.Slug == slug && p.Id != exceptId, ct)
+    internal async Task<bool> SlugTakenAsync(PostType type, string slug, Guid? exceptId, CancellationToken ct)
+        => await _db.Set<Post>().IgnoreQueryFilters().AnyAsync(p => p.PostType == type && p.Slug == slug && p.Id != exceptId && p.DeletedAt == null, ct)
            || await _db.Set<SlugRedirect>().AnyAsync(r => r.PostType == type && r.OldSlug == slug, ct);
+
+    internal async Task<string> EnsureUniqueSlugAsync(PostType type, string baseSlug, CancellationToken ct)
+    {
+        string candidate = IsSlug(baseSlug) ? baseSlug : SlugGenerator.FromText(baseSlug);
+        if (!await SlugTakenAsync(type, candidate, null, ct))
+        {
+            return candidate;
+        }
+
+        string prefix = candidate.Length > 135 ? candidate[..135].TrimEnd('-') : candidate;
+        for (int n = 2; n <= 999; n++)
+        {
+            string next = $"{prefix}-{n}";
+            if (!await SlugTakenAsync(type, next, null, ct))
+            {
+                return next;
+            }
+        }
+
+        return $"{prefix}-{Guid.NewGuid().ToString("N")[..8]}";
+    }
 
     private static void CheckLength(Dictionary<string, string[]> errors, string field, string? value, int max)
     {
@@ -475,13 +564,30 @@ public sealed partial class AdminPostsHandler
 
     internal static string StatusName(PostStatus s) => SnakeCaseEnumConverter<PostStatus>.ToProvider(s);
 
-    private static AdminPostView View(Post p)
+    internal static string SourceName(PostSource s) => SnakeCaseEnumConverter<PostSource>.ToProvider(s);
+
+    internal static AdminPostView View(Post p)
     {
         using JsonDocument blocks = JsonDocument.Parse(p.Blocks);
-        return new AdminPostView(p.Id, TypeName(p.PostType), p.Slug, StatusName(p.Status), p.Title, p.Excerpt, p.Label,
+        JsonElement? report = null;
+        if (!string.IsNullOrWhiteSpace(p.QualityReport))
+        {
+            try
+            {
+                using JsonDocument qDoc = JsonDocument.Parse(p.QualityReport);
+                report = qDoc.RootElement.Clone();
+            }
+            catch (JsonException)
+            {
+                // Bỏ qua nếu dữ liệu báo cáo cũ không hợp lệ.
+            }
+        }
+
+        return new AdminPostView(
+            p.Id, TypeName(p.PostType), p.Slug, StatusName(p.Status), p.Title, p.Excerpt, p.Label,
             blocks.RootElement.Clone(), p.KeyPoints, p.TopicId, p.ParentId, p.CoverMediaId, p.CoverImageUrl, p.CoverImageAlt,
             p.SeoTitle, p.SeoDescription, p.ReadingMinutes, p.SortOrder, p.IsFeatured, p.PublishedAt, p.CreatedAt, p.UpdatedAt,
-            p.UpdatedBy, p.Version);
+            p.UpdatedBy, p.Version, SourceName(p.Source), p.TargetKeyword, p.QualityScore, report);
     }
 
     internal static string ETag(uint version) => "\"" + version.ToString(CultureInfo.InvariantCulture) + "\"";
