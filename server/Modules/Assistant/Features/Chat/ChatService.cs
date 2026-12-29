@@ -259,7 +259,7 @@ public sealed class ChatService
                     PromptBuilder.SystemInstructions,
                     catalogSummary,
                     tools.Definitions,
-                    history,
+                    history.ToList(),
                     cfg.Effort,
                     thinkingMode,
                     cfg.MaxTokens,
