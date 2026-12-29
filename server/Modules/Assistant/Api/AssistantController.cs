@@ -145,20 +145,22 @@ public sealed class AssistantController : ControllerBase
             return false;
         }
 
-        if (cfg.AllowedRoles is not { Length: > 0 })
+        string[] roles = cfg.AllowedRoles.Where(r => !string.IsNullOrWhiteSpace(r)).ToArray();
+        if (roles.Length == 0)
         {
             return true;
         }
 
         string? role = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role");
-        return role is not null && cfg.AllowedRoles.Contains(role, StringComparer.OrdinalIgnoreCase);
+        return role is not null && roles.Contains(role, StringComparer.OrdinalIgnoreCase);
     }
 
     private bool IsRoleAllowedForStatus(AssistantOptions cfg)
     {
         // Khi AllowedRoles rỗng (đã mở cho mọi khách đăng nhập): hiển thị widget cho cả khách chưa đăng nhập
         // (widget sẽ hiện nút "Đăng nhập để hỏi trợ lý"). Khi đang Pilot (AllowedRoles không rỗng): chỉ hiện cho đúng role.
-        if (cfg.AllowedRoles is not { Length: > 0 })
+        string[] roles = cfg.AllowedRoles.Where(r => !string.IsNullOrWhiteSpace(r)).ToArray();
+        if (roles.Length == 0)
         {
             return true;
         }
@@ -169,6 +171,6 @@ public sealed class AssistantController : ControllerBase
         }
 
         string? role = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role");
-        return role is not null && cfg.AllowedRoles.Contains(role, StringComparer.OrdinalIgnoreCase);
+        return role is not null && roles.Contains(role, StringComparer.OrdinalIgnoreCase);
     }
 }

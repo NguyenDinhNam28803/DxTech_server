@@ -10,6 +10,8 @@
 #   LICENSE_HMAC_KEY=...    license key HMAC  (api)      — generate: openssl rand -base64 32   (ADR-014)
 #   PAYMENTS_BANK_BIN / _BANK_NAME / _ACCOUNT_NUMBER / _ACCOUNT_NAME — optional until the bank account exists (ADR-013)
 #   PAYMENTS_SEPAY_WEBHOOK_SECRET — optional until SePay is set up (ADR-013, PR-12)
+#   GEMINI_API_KEY / CONTENT_AI_INGEST_KEY — optional for Content AI auto-generation & external ingest (ADR-015)
+#   ANTHROPIC_API_KEY / ASSISTANT_ENABLED / ASSISTANT_MODEL — optional for AI Assistant (ADR-016); defaults to disabled
 # Hex passwords on purpose: they go into connection strings without any escaping.
 # API_TAG is set by CI to the short commit SHA, so every deploy leaves a tagged
 # image behind that can be started again for a rollback (see .github/workflows/ci-cd.yml).
@@ -115,6 +117,19 @@ services:
       Content__Leads__ConsentVersion: ${CONTENT_LEADS_CONSENT_VERSION:-}
       # ADR-015 (CT-3b): uploaded images (already stripped of EXIF/GPS). Nginx serves the same host directory at https://dxtechs.com/media/.
       Content__MediaRoot: /var/lib/dxtechs/media
+      # Content AI (Gemini auto-writing + external ingest API X-Content-Api-Key). Optional; empty ⇒ disabled/401.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      CONTENT_AI_INGEST_KEY: ${CONTENT_AI_INGEST_KEY:-}
+      Content__Ai__DefaultModel: ${CONTENT_AI_DEFAULT_MODEL:-gemini-2.5-flash}
+      # ADR-016 (AI Assistant): defaults to disabled. When ASSISTANT_ENABLED=true, ANTHROPIC_API_KEY + ASSISTANT_MODEL
+      # + pricing for that model must be set or the API fails fast on startup.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      Assistant__Enabled: ${ASSISTANT_ENABLED:-false}
+      Assistant__Model: ${ASSISTANT_MODEL:-}
+      Assistant__Effort: ${ASSISTANT_EFFORT:-low}
+      Assistant__Thinking: ${ASSISTANT_THINKING:-adaptive}
+      Assistant__UseServerFallback: ${ASSISTANT_USE_SERVER_FALLBACK:-true}
+      Assistant__DailyBudgetUsd: ${ASSISTANT_DAILY_BUDGET_USD:-10}
     volumes:
       # Host dir must be writable by the container user (uid 1654 "app") — deploy/vps/ct3-media.sh creates it.
       # Missing/unwritable ⇒ only image upload fails (422 content.media_unavailable); the API keeps running.

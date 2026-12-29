@@ -28,6 +28,9 @@ public interface IUserDirectory
 
     /// <summary>Số tài khoản khách hàng tạo trong [from, to).</summary>
     Task<int> CountCustomersCreatedAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
+
+    /// <summary>Lọc ra các tài khoản đang ở trạng thái <c>disabled</c> (đã ẩn danh hoá) trong danh sách truyền vào.</summary>
+    Task<IReadOnlyList<Guid>> GetDisabledUserIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
 }
 
 /// <param name="Role">customer | editor | admin.</param>
