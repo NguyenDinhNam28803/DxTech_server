@@ -594,17 +594,29 @@ public sealed class ChatService
             AppDbContext cleanupDb = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             DateTimeOffset now = time.GetUtcNow();
             int turnIncrement = turnSucceeded ? 1 : 0;
-            string? nextStatus = handedOff ? "handed_off" : null;
-
-            await cleanupDb.Database.ExecuteSqlAsync($"""
-                UPDATE assistant.conversations
-                   SET busy_until = NULL,
-                       turn_count = turn_count + {turnIncrement},
-                       cost_micro_usd = cost_micro_usd + {costMicroUsd},
-                       last_message_at = {now},
-                       status = COALESCE({nextStatus}, status)
-                 WHERE id = {session.ConversationId}
-                """, CancellationToken.None);
+            if (handedOff)
+            {
+                await cleanupDb.Database.ExecuteSqlAsync($"""
+                    UPDATE assistant.conversations
+                       SET busy_until = NULL,
+                           turn_count = turn_count + {turnIncrement},
+                           cost_micro_usd = cost_micro_usd + {costMicroUsd},
+                           last_message_at = {now},
+                           status = 'handed_off'
+                     WHERE id = {session.ConversationId}
+                    """, CancellationToken.None);
+            }
+            else
+            {
+                await cleanupDb.Database.ExecuteSqlAsync($"""
+                    UPDATE assistant.conversations
+                       SET busy_until = NULL,
+                           turn_count = turn_count + {turnIncrement},
+                           cost_micro_usd = cost_micro_usd + {costMicroUsd},
+                           last_message_at = {now}
+                     WHERE id = {session.ConversationId}
+                    """, CancellationToken.None);
+            }
 
             DateOnly dayVn = GetVietnamDate(now);
             int convIncrement = session.IsNewConversation ? 1 : 0;
