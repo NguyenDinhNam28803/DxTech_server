@@ -106,4 +106,19 @@ internal sealed class UserDirectory(AppDbContext db) : IUserDirectory
 
     public Task<int> CountCustomersCreatedAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
         => db.Set<User>().CountAsync(u => u.Role == UserRole.Customer && u.CreatedAt >= from && u.CreatedAt < to, ct);
+
+    public async Task<IReadOnlyList<Guid>> GetDisabledUserIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        if (userIds.Count == 0)
+        {
+            return [];
+        }
+
+        Guid[] distinct = userIds.Distinct().ToArray();
+        return await db.Set<User>()
+            .AsNoTracking()
+            .Where(u => distinct.Contains(u.Id) && u.Status == UserStatus.Disabled)
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+    }
 }
