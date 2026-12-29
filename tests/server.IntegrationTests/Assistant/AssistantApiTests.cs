@@ -179,8 +179,10 @@ public class AssistantApiTests(ApiFactory baseFactory) : IClassFixture<ApiFactor
         await using (AppDbContext db = TestDatabase.CreateContext())
         {
             await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO assistant.usage_daily (day, model, requests, conversations, cost_micro_usd)
-                VALUES ({todayVn}, 'budget-test-model', 1, 1, 2000000)
+                INSERT INTO assistant.usage_daily
+                    (day, model, requests, conversations, input_tokens, output_tokens,
+                     cache_read_tokens, cache_write_tokens, cost_micro_usd, refusals, errors)
+                VALUES ({todayVn}, 'budget-test-model', 1, 1, 0, 0, 0, 0, 2000000, 0, 0)
                 ON CONFLICT (day, model) DO UPDATE SET cost_micro_usd = 2000000
                 """);
         }
@@ -210,11 +212,11 @@ public class AssistantApiTests(ApiFactory baseFactory) : IClassFixture<ApiFactor
 
         await using (AppDbContext db = TestDatabase.CreateContext())
         {
-            var disabledUser = new User($"dis-{TestDatabase.Unique("u")}@dxtechs.test", "hash", "Disabled User", UserRole.Customer)
+            var disabledUser = new User($"dis-{TestDatabase.Unique("u")}@dxtechs.test", "Disabled User", new string('h', 40), UserRole.Customer)
             {
                 Status = UserStatus.Disabled,
             };
-            var activeUser = new User($"act-{TestDatabase.Unique("u")}@dxtechs.test", "hash", "Active User", UserRole.Customer);
+            var activeUser = new User($"act-{TestDatabase.Unique("u")}@dxtechs.test", "Active User", new string('h', 40), UserRole.Customer);
             db.AddRange(disabledUser, activeUser);
             await db.SaveChangesAsync();
 
